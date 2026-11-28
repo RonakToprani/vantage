@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aero Nocturne</title>
+<!--
+  DIRECTION A · "Aero Nocturne"
+  Deep teal-navy glass under a slow aurora. One dominant element per screen:
+  home = the "Sky tonight" card (procedural moon phase); screensaver = the clock.
+  Authored for 1920x1080 (1rem = 1/120 of the width = 16px). D-pad only.
+  Keys: arrows move · Enter select · Backspace/Esc back · m sound · s screensaver · a ambient layer on/off
+  PERFORMANCE BUDGET (hard requirement: Mali-G31, 2 GB, ARM32, WebView at 960x540 CSS px, dpr 2):
+    - only transform and opacity animate; will-change on the focused element only
+    - no backdrop-filter, no animated box-shadow/filter, no gradient animation, no layout-triggering animation
+    - exactly ONE ambient compositor layer (the aurora band, .ambient); press "a" to switch it off
+    - focus ring = ::after element fading in (opacity); tile shadow is static and never transitions
+    - avatar idle = whole-SVG transform bob (composited); blink is a JS class toggle every ~5 s, not a per-frame animation
+    - stars are ONE element with a static multi-radial-gradient background (0 extra nodes); DOM stays well under 150 nodes
+    - data widgets re-render only their own text on timers; the grid never re-lays out
+    - measured in Chrome: 116 HTML elements on screen (164 incl. static SVG internals); running animations = aurora band (+ avatar bob, off on TV)
+    - .lab layers are LAPTOP-ONLY previews and are removed in the TV build (html.tv, set by ?tv=1 or the Fire TV UA)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+/* ---------- tokens (dark aero system) ---------- */
+:root { color-scheme: dark;
+  --bg-0: #06121b; --bg-1: #0b1a24; --bg-2: #0e2733;
+  --ink-0: #eef7fa; --ink-1: #b9cdd6; --ink-2: #7a94a1; --ink-3: #4f6873;
+  --aqua: #4fd6e8; --aqua-deep: #1aa3bd; --teal: #2bb8a6; --warm: #f2b86a;
+  --glass: rgba(14, 38, 52, .66); --glass-edge: rgba(180, 225, 240, .16); --glass-top: rgba(255, 255, 255, .12);
+  --r: 1.25rem; --r-s: .75rem;
+  --shadow: 0 1.2rem 2.4rem rgba(0, 8, 16, .45);
+  --focus: 0 0 0 .14rem rgba(255, 255, 255, .92), 0 0 0 .42rem var(--aqua), 0 1.6rem 3rem rgba(0, 8, 16, .55);
+}
+/* 16:9 stage: 1rem = 1/120 of the stage width (16px at 1920x1080). Other aspect ratios letterbox instead of reflowing. */
+html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); background: #040c12; }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+html { height: 100%; }
+body { position: absolute; inset: 0; margin: auto; width: 120rem; height: 67.5rem; }
+body {
+  color: var(--ink-0);
+  font-family: "Hind", "Frutiger", "Segoe UI", system-ui, sans-serif; font-weight: 400;
+  background: linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 48%, var(--bg-2) 100%);
+}
+button, [tabindex] { outline: none; }
+
+/* ---------- sky: aurora bands (transform-only drift = TV-safe) ---------- */
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aurora { position: absolute; left: -10%; width: 120%; height: 30rem; top: -12rem; border-radius: 50%;
+  background: radial-gradient(60% 55% at 50% 60%, rgba(43, 184, 166, .34), rgba(43, 184, 166, 0) 70%);
+  transform: rotate(-6deg); }
+/* the ONE ambient compositor layer; html.still (key "a") freezes it */
+.aurora.ambient { animation: drift 70s ease-in-out infinite alternate; }
+html.still .aurora.ambient { animation: none; }
+.aurora.a2 { top: -10rem; left: 10%; width: 90%; height: 24rem;
+  background: radial-gradient(55% 50% at 50% 55%, rgba(79, 214, 232, .22), rgba(79, 214, 232, 0) 70%); transform: rotate(4deg); }
+.aurora.a3.lab { top: -4rem; left: 30%; width: 70%; height: 20rem; mix-blend-mode: soft-light;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(242, 184, 106, .18), rgba(242, 184, 106, 0) 70%); animation-duration: 120s; }
+html.tv .lab { display: none; }
+@keyframes drift { from { transform: translate3d(-3%, 0, 0) rotate(-6deg); } to { transform: translate3d(3%, 1.5rem, 0) rotate(-4deg); } }
+.stars { position: absolute; inset: 0; height: 60%; opacity: .6; } /* one node, static multi-gradient background */
+/* horizon light at the bottom: one static gradient */
+.sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28rem;
+  background: radial-gradient(70% 100% at 50% 110%, rgba(26, 163, 189, .22), rgba(26, 163, 189, 0) 70%); }
+
+/* ---------- layout ---------- */
+header { position: absolute; top: 3.2rem; left: 4rem; right: 4rem; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { font-weight: 300; font-size: 5.6rem; line-height: 1; letter-spacing: -.03em; display: flex; align-items: baseline; gap: .6rem; }
+.clock .ap { font-size: 1.6rem; font-weight: 400; color: var(--ink-1); letter-spacing: .04em; }
+.date { margin-top: .4rem; font-size: 1.3rem; color: var(--ink-1); font-weight: 400; }
+.greet { margin-top: .2rem; font-size: 1.05rem; color: var(--ink-2); letter-spacing: .12em; text-transform: uppercase; font-weight: 500; }
+
+.status { display: flex; gap: 1rem; align-items: flex-start; }
+.pill { display: flex; align-items: center; gap: .7rem; height: 3.2rem; padding: 0 1.2rem 0 1rem; border-radius: 999px;
+  background: linear-gradient(180deg, var(--glass-top), rgba(255,255,255,0) 55%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 .6rem 1.4rem rgba(0,8,16,.35);
+  font-size: 1.05rem; color: var(--ink-1); }
+.pill svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pill b { color: var(--ink-0); font-weight: 500; }
+.pill.weather { padding-right: 1.4rem; }
+.pill.weather .t { font-size: 1.5rem; font-weight: 500; color: var(--ink-0); }
+.pill .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 .2rem rgba(255,255,255,.06); }
+body.sound .pill .dot { background: var(--aqua); box-shadow: 0 0 .6rem var(--aqua); }
+
+main { position: absolute; top: 15.6rem; left: 4rem; right: 4rem; display: grid; grid-template-columns: 7fr 5fr; gap: 1.6rem; }
+
+/* ---------- glass card recipe (no backdrop-filter) ---------- */
+.card { position: relative; border-radius: var(--r); padding: 1.8rem 2rem; min-height: 24rem;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 42%, rgba(255,255,255,0) 50%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow);
+  transition: transform .16s ease; }
+.card:focus { transform: translateY(-.3rem); will-change: transform; }
+.card h2 { margin: 0; font-size: .95rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.card .sub { font-size: 1rem; color: var(--ink-3); }
+.card .head { display: flex; justify-content: space-between; align-items: baseline; }
+
+/* Sky tonight: the dominant element */
+.sky-card { display: grid; grid-template-columns: 1fr 19rem; gap: 1rem; }
+.sky-card .title { font-size: 3.2rem; font-weight: 300; letter-spacing: -.02em; margin: 1rem 0 .3rem; }
+.sky-card .lede { font-size: 1.25rem; color: var(--ink-1); line-height: 1.45; max-width: 36rem; }
+.sky-card .facts { display: grid; grid-template-columns: repeat(3, auto); gap: 3rem; margin-top: 3rem; justify-content: start; }
+.fact .k { font-size: .85rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 500; }
+.fact .v { font-size: 1.55rem; font-weight: 400; margin-top: .15rem; }
+.fact .v small { font-size: 1rem; color: var(--ink-2); margin-left: .3rem; }
+.moon { align-self: center; justify-self: center; width: 17rem; height: 17rem; }
+
+/* Markets */
+.markets .list { margin-top: 1.2rem; display: flex; flex-direction: column; }
+.tick { display: grid; grid-template-columns: 5.2rem 1fr 7rem 5.4rem; align-items: center; gap: 1rem; padding: .78rem 0;
+  border-top: 1px solid rgba(180,225,240,.08); }
+.tick:first-child { border-top: 0; }
+.tick .sym { font-weight: 600; font-size: 1.2rem; letter-spacing: .02em; }
+.tick .name { font-size: .95rem; color: var(--ink-3); font-weight: 400; display: block; margin-top: -.1rem; }
+.tick svg { width: 100%; height: 2.2rem; }
+.tick .px { text-align: right; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.tick .chg { text-align: right; font-size: 1.05rem; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.tick .chg.up { color: var(--aqua); }
+.spark { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark.up { stroke: var(--aqua); }
+
+/* ---------- apps & games row ---------- */
+.apps { position: absolute; left: 4rem; right: 4rem; bottom: 5.4rem; display: grid; grid-template-columns: 12rem 1fr; gap: 1rem; align-items: end; }
+.apps h2 { grid-column: 2; margin: 0 0 .8rem; font-size: .95rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.avatar { position: relative; height: 12rem; display: flex; align-items: flex-end; justify-content: center; }
+.row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2rem; }
+.tile { position: relative; height: 11rem; border-radius: var(--r); padding: 1.3rem 1.4rem; display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 42%, rgba(255,255,255,0) 50%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 .8rem 1.8rem rgba(0,8,16,.4);
+  transition: transform .16s ease; }
+.tile:focus { transform: translateY(-.5rem) scale(1.03); z-index: 2; will-change: transform; }
+/* focus ring: a separate pseudo-element that only changes opacity (the shadow underneath never animates) */
+.focusable::after { content: ""; position: absolute; inset: -.45rem; border-radius: calc(var(--r) + .45rem); pointer-events: none; opacity: 0;
+  border: .28rem solid var(--aqua); box-shadow: inset 0 0 0 .14rem rgba(255,255,255,.9); transition: opacity .12s ease; }
+.focusable:focus::after { opacity: 1; }
+.tile .glyph { width: 3.2rem; height: 3.2rem; border-radius: .9rem; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.55) 0, rgba(255,255,255,.12) 22%, rgba(79,214,232,.22) 60%, rgba(26,163,189,.35) 100%);
+  border: 1px solid rgba(180,225,240,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.tile .glyph svg { width: 1.7rem; height: 1.7rem; stroke: var(--ink-0); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tile .name { font-size: 1.35rem; font-weight: 500; letter-spacing: -.01em; }
+.tile .meta { font-size: .95rem; color: var(--ink-2); margin-top: .1rem; }
+.tile.ours .glyph { background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.6) 0, rgba(255,255,255,.12) 22%, rgba(242,184,106,.28) 60%, rgba(242,184,106,.45) 100%); }
+
+footer { position: absolute; left: 4rem; right: 4rem; bottom: 1.6rem; display: flex; justify-content: space-between; font-size: .95rem; color: var(--ink-3); }
+footer span + span { margin-left: 1.8rem; }
+footer kbd { font: inherit; font-weight: 600; color: var(--ink-2); padding: .05rem .45rem; border: 1px solid rgba(180,225,240,.18); border-radius: .35rem; margin-right: .35rem; }
+
+.toast { position: absolute; left: 50%; bottom: 17.6rem; transform: translate(-50%, 1rem); opacity: 0; padding: .7rem 1.3rem; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink-0); font-size: 1.05rem; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- avatar "Glim": glossy glass drop with a warm core (the system's only warm light) ---------- */
+.glim { width: 8.4rem; height: 10.5rem; overflow: visible; }
+/* idle bob animates the whole <svg> (one small compositor layer); html.still freezes it too */
+.glim { animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 90%; }
+html.still .glim, html.tv .glim { animation: none; }  /* TV build: no idle bob, blink only; the ambient band is the single moving layer */
+.glim .eyes { transition: transform .25s ease; transform: translateX(var(--look, 0px)); }  /* moves only on focus change */
+.glim .lids { transform-origin: 60px 70px; transition: transform .07s ease; }
+.glim.blink .lids { transform: scaleY(.1); }                                             /* JS toggles this every ~5 s */
+.glim.hop { animation: hop .42s cubic-bezier(.3,.7,.3,1.2) 1; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.2rem); } }
+@keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-.9rem) scale(1.03, .97); } 100% { transform: translateY(0); } }
+
+/* ---------- screensaver (.ss = overlay layer; body.saver = mode)  mode ---------- */
+.ss { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.ss .big { text-align: center; animation: wander 540s ease-in-out infinite alternate; }  /* slow drift: burn-in safe */
+.ss .clock { justify-content: center; font-size: 16rem; font-weight: 300; letter-spacing: -.04em; color: var(--ink-1); }
+.ss .clock .ap { font-size: 3rem; color: var(--ink-2); }
+.ss .date { font-size: 1.8rem; color: var(--ink-2); margin-top: -.6rem; }
+.ss .wx { margin-top: 2rem; display: inline-flex; gap: .9rem; align-items: center; font-size: 1.5rem; color: var(--ink-2); }
+.ss .wx svg { width: 1.9rem; height: 1.9rem; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes wander { 0% { transform: translate(-6rem, -3rem); } 50% { transform: translate(5rem, 2rem); } 100% { transform: translate(-2rem, 4rem); } }
+body.saver header, body.saver main, body.saver .apps, body.saver footer, body.saver .toast { display: none; }
+body.saver .ss { display: flex; }
+body.saver { background: linear-gradient(180deg, #040c12 0%, #07141c 60%, #0a1d27 100%); }
+body.saver .aurora { opacity: .55; }
+body.saver .sky::after { opacity: .5; }
+.ss .glim { position: absolute; right: 5rem; bottom: 3rem; width: 5rem; height: 6.2rem; opacity: .45; }
+.hintline { position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); font-size: .9rem; color: var(--ink-3); display: none; }
+body.saver .hintline { display: block; }
+</style>
+</head>
+<body>
+
+<div class="sky">
+  <div class="aurora a1 ambient"></div>
+  <div class="aurora a2 lab"></div>
+  <div class="aurora a3 lab"></div>
+  <div class="stars" id="stars"></div>
+</div>
+
+<header>
+  <div>
+    <div class="greet" id="greet">Good evening</div>
+    <div class="clock"><span class="hm clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+    <div class="date clock-date">Friday, November 28</div>
+  </div>
+  <div class="status">
+    <div class="pill weather">
+      <svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.5 3.3 3.3 0 0 0 7 18z"/><path d="M15.5 6.5a3.5 3.5 0 0 1 4.9 4.6"/></svg>
+      <span class="t">54°</span><span>Partly cloudy <b>H 61</b> · <b>L 47</b></span>
+    </div>
+    <div class="pill" id="soundpill" title="press m"><span class="dot"></span><span id="soundlabel">Sound off</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- "Something cool": Sky tonight. Moon phase is computed from the real date; the rest is placeholder copy. -->
+  <section class="card sky-card focusable" tabindex="0" data-name="Sky tonight">
+    <div>
+      <div class="head"><h2>Sky tonight</h2><span class="sub">moon phase is live · other data placeholder</span></div>
+      <div class="title" id="moonname">Waxing gibbous</div>
+      <p class="lede">Clear after 9 PM. Jupiter rises in the east around 7:10 and sits high by midnight — a good night for the telescope.</p>
+      <div class="facts">
+        <div class="fact"><div class="k">Sunset</div><div class="v">4:38<small>PM</small></div></div>
+        <div class="fact"><div class="k">Full dark</div><div class="v">5:41<small>PM</small></div></div>
+        <div class="fact"><div class="k">Illumination</div><div class="v" id="moonpct">68%</div></div>
+      </div>
+    </div>
+    <svg class="moon" viewBox="-60 -60 120 120" id="moon"></svg>
+  </section>
+
+  <section class="card markets focusable" tabindex="0" data-name="Markets">
+    <div class="head"><h2>Markets</h2><span class="sub">placeholder tickers · closed 4:00 PM</span></div>
+    <div class="list" id="ticks"></div>
+  </section>
+</main>
+
+<section class="apps">
+  <h2>Apps &amp; games</h2>
+  <div class="avatar" id="avatar"></div>
+  <div class="row" id="row"></div>
+</section>
+
+<footer>
+  <div><span><kbd>◂ ▸ ▴ ▾</kbd>Move</span><span><kbd>OK</kbd>Open</span><span><kbd>Back</kbd>Home</span></div>
+  <div><span><kbd>m</kbd>Sound</span><span><kbd>s</kbd>Screensaver</span><span><kbd>a</kbd>Ambient</span><span>Mockup A · Aero Nocturne</span></div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<!-- Screensaver: large clock that wanders slowly; muted palette; weather only. -->
+<div class="ss">
+  <div class="big">
+    <div class="clock"><span class="hm clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+    <div class="date clock-date">Friday, November 28</div>
+    <div class="wx"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.5 3.3 3.3 0 0 0 7 18z"/></svg>54° · Partly cloudy · Low 47</div>
+  </div>
+  <div id="saverAvatar"></div>
+  <div class="hintline">any key returns home · s toggles</div>
+</div>
+
+<script>
+/* =====================================================================
+   CORE (shared by all three directions): clock, D-pad nav, sounds, modes
+   ===================================================================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+if (/[?&]tv=1/.test(location.search) || /AFT|Fire/.test(navigator.userAgent)) document.documentElement.classList.add('tv');
+
+// --- clock: updates every element with .clock-hm / .clock-ap / .clock-date
+function tick() {
+  const d = new Date(); let h = d.getHours(); const m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  $$('.clock-hm').forEach(e => e.textContent = `${h}:${String(m).padStart(2, '0')}`);
+  $$('.clock-ap').forEach(e => e.textContent = ap);
+  $$('.clock-date').forEach(e => e.textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+  const g = $('#greet'); if (g) g.textContent = d.getHours() < 5 ? 'Good night' : d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  setTimeout(tick, 1000 * (60 - d.getSeconds()) + 50);
+}
+tick();
+
+// --- sounds: all synthesised with Web Audio (no samples). Off by default; "m" toggles.
+let ac = null, master = null, sound = false, pad = null;
+function audio() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination); }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone({ f = 880, to = null, dur = .15, type = 'sine', gain = .05, at = 0, cut = 5000 }) {
+  if (!sound) return; const a = audio(); const t = a.currentTime + at;
+  const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {  // airy, short, Frutiger-era dashboard clicks
+  move:   () => tone({ f: 1320, to: 1180, dur: .06, gain: .028 }),
+  select: () => { tone({ f: 784, dur: .14, gain: .04 }); tone({ f: 1175, dur: .3, gain: .034, at: .06 }); tone({ f: 1568, dur: .45, gain: .018, at: .1, type: 'triangle' }); },
+  back:   () => tone({ f: 1046, to: 740, dur: .12, gain: .032 }),
+  toggle: () => tone({ f: 988, dur: .1, gain: .03 }),
+};
+// Generative ambient pad: 4 detuned voices -> slow lowpass (LFO) -> short feedback delay. Chord changes every 14 s.
+const CHORDS = [[50, 57, 61, 66], [47, 54, 59, 64], [43, 50, 54, 61], [45, 52, 57, 61]];
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function startPad() {
+  const a = audio(); const bus = a.createGain(); bus.gain.value = 0;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = .6;
+  const lfo = a.createOscillator(), lfoG = a.createGain(); lfo.frequency.value = .045; lfoG.gain.value = 220; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
+  const dly = a.createDelay(1), fb = a.createGain(), wet = a.createGain(); dly.delayTime.value = .46; fb.gain.value = .38; wet.gain.value = .45;
+  dly.connect(fb).connect(dly); lp.connect(bus); lp.connect(dly); dly.connect(wet).connect(bus); bus.connect(master);
+  const voices = CHORDS[0].map((n, i) => {
+    const o1 = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+    o1.type = 'triangle'; o2.type = 'sine'; o1.detune.value = -4; o2.detune.value = 5; g.gain.value = i === 0 ? .05 : .035;
+    o1.frequency.value = o2.frequency.value = midi(n); o1.connect(g); o2.connect(g); g.connect(lp); o1.start(); o2.start();
+    return { o1, o2, g };
+  });
+  let ci = 0;
+  const change = () => { ci = (ci + 1) % CHORDS.length; CHORDS[ci].forEach((n, i) => { voices[i].o1.frequency.setTargetAtTime(midi(n), a.currentTime, 1.4); voices[i].o2.frequency.setTargetAtTime(midi(n), a.currentTime, 1.6); }); };
+  const timer = setInterval(change, 14000);
+  bus.gain.setTargetAtTime(.055, a.currentTime, 2.5);
+  return { stop() { clearInterval(timer); bus.gain.setTargetAtTime(0, a.currentTime, .8); setTimeout(() => { voices.forEach(v => { v.o1.stop(); v.o2.stop(); }); lfo.stop(); }, 3000); } };
+}
+function toggleSound() {
+  sound = !sound; document.body.classList.toggle('sound', sound);
+  $('#soundlabel').textContent = sound ? 'Sound on · ambient' : 'Sound off';
+  if (sound) { sfx.toggle(); pad = startPad(); } else if (pad) { pad.stop(); pad = null; }
+}
+
+// --- D-pad spatial navigation across visible .focusable elements
+function focusables() { return $$('.focusable').filter(e => e.offsetParent !== null); }
+function move(d) {
+  const all = focusables(); const cur = document.activeElement.classList.contains('focusable') ? document.activeElement : all[0];
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const t of all) {
+    if (t === cur) continue; const q = t.getBoundingClientRect();
+    const dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const along = dx * d[0] + dy * d[1]; if (along <= 1) continue;
+    const across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
+    const score = along + across * 2.2; if (score < bestScore) { bestScore = score; best = t; }
+  }
+  if (best) { sfx.move(); best.focus(); onFocus(best); }
+}
+let idleTimer = null;
+function armIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => setSaver(true), 180000); } // 3 min idle -> screensaver
+function setSaver(on) { document.body.classList.toggle('saver', on); if (!on) { armIdle(); (focusables()[0] || {}).focus?.(); } }
+document.addEventListener('keydown', e => {
+  const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
+  if (e.key === 's' || e.key === 'S') { setSaver(!document.body.classList.contains('saver')); return; }
+  if (e.key === 'a' || e.key === 'A') { document.documentElement.classList.toggle('still'); return; }
+  if (document.body.classList.contains('saver')) { setSaver(false); e.preventDefault(); return; }
+  armIdle();
+  if (dirs[e.key]) { e.preventDefault(); move(dirs[e.key]); }
+  else if (e.key === 'Enter') { e.preventDefault(); select(document.activeElement); }
+  else if (e.key === 'Backspace' || e.key === 'Escape') { e.preventDefault(); sfx.back(); toast('Back'); }
+});
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1400); }
+
+/* ===================== direction-specific content ===================== */
+// Avatar: "Glim" — a glass drop with a warm core. Eyes follow the focused element; hops on select.
+const GLIM = `<svg class="glim" viewBox="0 0 120 150" aria-label="Glim, the home companion">
+  <defs>
+    <radialGradient id="gb" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#c7f4ff"/><stop offset=".42" stop-color="#3fb8d8"/><stop offset="1" stop-color="#0b3f55"/></radialGradient>
+    <radialGradient id="gc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3b8"/><stop offset=".45" stop-color="#f2b86a" stop-opacity=".9"/><stop offset="1" stop-color="#f2b86a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="142" rx="28" ry="4.5" fill="#000" opacity=".35"/>
+  <g class="body">
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="url(#gb)"/>
+    <circle class="core" cx="60" cy="100" r="17" fill="url(#gc)"/>
+    <ellipse cx="48" cy="44" rx="17" ry="24" fill="url(#gg)" opacity=".55"/>
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+    <g class="eyes"><g class="lids">
+      <ellipse cx="48" cy="70" rx="5" ry="7.5" fill="#07202b"/><ellipse cx="72" cy="70" rx="5" ry="7.5" fill="#07202b"/>
+      <circle cx="50" cy="67" r="1.9" fill="#fff"/><circle cx="74" cy="67" r="1.9" fill="#fff"/>
+    </g></g>
+  </g></svg>`;
+$('#avatar').innerHTML = GLIM; $('#saverAvatar').innerHTML = GLIM;
+function onFocus(el) {
+  const r = el.getBoundingClientRect(), a = $('#avatar').getBoundingClientRect();
+  const dx = (r.left + r.width / 2) - (a.left + a.width / 2);
+  $('#avatar .glim').style.setProperty('--look', Math.max(-6, Math.min(6, dx / 160)) + 'px');
+}
+function select(el) {
+  if (!el || !el.classList.contains('focusable')) return;
+  sfx.select(); const g = $('#avatar .glim'); g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); setTimeout(() => g.classList.remove('hop'), 500);
+  toast('Opening ' + (el.dataset.name || 'item') + ' …');
+}
+
+// Stars: ONE element whose background is a static stack of tiny radial gradients (painted once, zero extra nodes).
+(() => { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const g = [];
+  for (let i = 0; i < 48; i++) g.push(`radial-gradient(${(1 + rnd() * 1.4).toFixed(1)}px ${(1 + rnd() * 1.4).toFixed(1)}px at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%, rgba(223,246,255,${(.3 + rnd() * .6).toFixed(2)}), transparent)`);
+  $('#stars').style.backgroundImage = g.join(','); })();
+// Avatar blink: a class toggle every ~5 s (two tiny repaints), not a running animation.
+setInterval(() => { $$('.glim').forEach(g => { g.classList.add('blink'); setTimeout(() => g.classList.remove('blink'), 130); }); }, 5200);
+
+// Moon phase from the real date (synodic month), drawn as two arcs.
+(() => {
+  const synodic = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+  const p = (((Date.now() - ref) / 864e5) % synodic) / synodic; // 0 new, .5 full
+  const illum = (1 - Math.cos(2 * Math.PI * p)) / 2;
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  $('#moonname').textContent = names[Math.round(p * 8) % 8];
+  $('#moonpct').textContent = Math.round(illum * 100) + '%';
+  const R = 52, rx = Math.abs(Math.cos(2 * Math.PI * p)) * R, waxing = p < .5, gib = Math.abs(p - .5) < .25;
+  const outer = waxing ? 1 : 0, inner = waxing ? (gib ? 1 : 0) : (gib ? 0 : 1);
+  $('#moon').innerHTML = `<defs><radialGradient id="ml" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f3fbff"/><stop offset="1" stop-color="#a9c6d2"/></radialGradient></defs>
+    <circle r="${R}" fill="#0a1c26" stroke="rgba(180,225,240,.18)"/>
+    <path d="M0,-${R} A${R},${R} 0 0 ${outer} 0,${R} A${rx.toFixed(2)},${R} 0 0 ${inner} 0,-${R} Z" fill="url(#ml)"/>
+    <circle cx="-14" cy="-6" r="7" fill="rgba(80,110,125,.18)"/><circle cx="12" cy="18" r="10" fill="rgba(80,110,125,.16)"/><circle cx="20" cy="-22" r="4" fill="rgba(80,110,125,.16)"/>`;
+})();
+
+// Markets (placeholder tickers): seeded sparklines so the mock is stable.
+const TICKS = [['SPY', 'S&P 500 ETF', 602.14, +0.42], ['AAPL', 'Apple', 231.08, +1.12], ['NVDA', 'NVIDIA', 141.72, -0.86], ['VTI', 'Total market', 298.33, +0.21]];
+$('#ticks').innerHTML = TICKS.map(([sym, name, px, chg], i) => {
+  let s = 100 + i * 37; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let y = 14, pts = []; for (let x = 0; x <= 24; x++) { y += (rnd() - (chg > 0 ? .42 : .58)) * 4; y = Math.max(3, Math.min(27, y)); pts.push(`${x * 5},${y.toFixed(1)}`); }
+  const up = chg > 0 ? 'up' : '';
+  return `<div class="tick"><div><span class="sym">${sym}</span><span class="name">${name}</span></div>
+    <svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline class="spark ${up}" points="${pts.join(' ')}"/></svg>
+    <div class="px">${px.toFixed(2)}</div><div class="chg ${up}">${chg > 0 ? '▴' : '▾'} ${Math.abs(chg).toFixed(2)}%</div></div>`;
+}).join('');
+
+// Apps & games: plain names + original line glyphs (no brand marks).
+const APPS = [
+  ['Game Night', 'Party games · 4 ready', '<path d="M7 9h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.1 2.3L13.5 15h-3l-1.4 1.8A3.5 3.5 0 0 1 3 14.5V13a4 4 0 0 1 4-4z"/><path d="M8 12v3M6.5 13.5h3"/><circle cx="16" cy="12.5" r=".7" fill="currentColor"/><circle cx="17.8" cy="14.3" r=".7" fill="currentColor"/>', 'ours'],
+  ['Netflix', 'Continue · Episode 4', '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M8 20h8M10 10.5l4 1.5-4 1.5z"/>'],
+  ['YouTube', 'Subscriptions', '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5z"/><path d="M10.5 9.5v5l4-2.5z"/>'],
+  ['Spotify', 'Evening · Ambient', '<circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.6-.8 5.6-.5 8 1M8.6 13.3c2-.6 4.3-.3 6.1.8M9.2 15.8c1.5-.4 3.1-.2 4.4.6"/>'],
+  ['Prime Video', 'Watchlist · 3 new', '<path d="M5 6.5h14v9H5z"/><path d="M5 18.5c4.5 1.6 9.5 1.6 14 0"/><path d="M10.5 9.3v3.6l3.2-1.8z"/>'],
+];
+$('#row').innerHTML = APPS.map(([n, m, g, cls = '']) => `<div class="tile focusable ${cls}" tabindex="0" data-name="${n}">
+  <div class="glyph"><svg viewBox="0 0 24 24">${g}</svg></div><div><div class="name">${n}</div><div class="meta">${m}</div></div></div>`).join('');
+
+// Initial focus on Game Night (the TV WebView may steal focus after first paint; re-assert once).
+const first = $('#row .tile'); first.focus(); onFocus(first); setTimeout(() => { if (!document.activeElement.classList.contains('focusable')) { first.focus(); onFocus(first); } }, 400);
+armIdle();
+if (/[?&]saver=1/.test(location.search)) setSaver(true);   // preview helper: open straight into the screensaver
+</script>
+</body>
+</html>

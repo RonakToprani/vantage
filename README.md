@@ -1,0 +1,58 @@
+# Cinema Home
+
+A home screen for a Fire TV / Android TV that is smooth, ad-free and yours: a full-bleed photo of
+the day with its location, a large clock with a time-of-day greeting, live weather, live markets,
+your apps as their own banners, and a radio dial of free live stations. Native Android (Java),
+no web view, nothing running on a server.
+
+Measured on a 2023 TCL 55" Fire TV (Fire OS 7.7, Mali-G31 GPU): 0 janky frames, 5–6 ms per frame
+while navigating.
+
+## What it does
+
+- **Centre view**: date, clock, "Good evening, Ronak.", weather with an icon (Open-Meteo, Celsius,
+  highs/lows, sunset, moon phase). Down shows the apps row; Back returns to the centre.
+- **Apps**: configured favourites first, then every TV app on the device, using each app's own
+  16:9 banner. "Fire TV Home" and "Settings" tiles reach Amazon's screens.
+- **Markets**: five tickers (Yahoo Finance, every 30 s). Up/Right focuses them; OK opens a detail
+  view with today's intraday trace.
+- **Photos**: six regional editions of the daily photo archive, refreshed once a day, cached on the TV,
+  rotated every 2 hours, caption shows the location. Your own photos in
+  `/sdcard/Android/data/com.cinemahome.tv/files/Pictures` take priority.
+- **Radio**: twelve SomaFM stations (free, listener-supported, no ads). ▶❚❚ toggles, ◀◀/▶▶ tune,
+  or OK on the station line for the on-screen dial with the stations' logos and what's playing now.
+- **Home button**: an accessibility service shows the home screen as an overlay the instant Amazon's
+  launcher appears (about 200 ms after Home). Back on the centre view, or the Fire TV Home tile,
+  hides it for a minute so Amazon's home can be used. Nothing of Amazon's is disabled.
+- **Screensaver** (optional, off by default): the same photos with a large clock, as an Android dream.
+
+## Install
+
+Needs `adb` and a Docker host to build (the Dockerfile fetches the Android SDK).
+
+```sh
+cd android && docker build -o out .          # -> android/out/CinemaHome.apk
+cd .. && ./install.sh <tv-ip>                 # installs, enables the Home overlay, launches
+```
+
+Settings live in `android/app/src/main/assets/config.json` (name, location, tickers, apps, stations).
+A copy at `/sdcard/Android/data/com.cinemahome.tv/files/config.json` on the TV overrides it without a rebuild.
+
+## Remove
+
+```sh
+./uninstall.sh <tv-ip>    # clears the accessibility setting, restores the screensaver, uninstalls
+```
+
+## Repo layout
+
+- `android/` — the app (Java, no dependencies beyond the platform). `HomeController` holds the screen
+  logic; `MainActivity` and the `HomeWatch` overlay both host it.
+- `install.sh`, `uninstall.sh` — put it on a TV, take it off again.
+- `design/` — the mockups, renders and notes from the design phase; not needed to build or run.
+
+Sister project: [Aero](https://github.com/RonakToprani/tv), the party-game console (phones as
+controllers) that this home screen launches from its first tile. Separate repo on purpose.
+
+Data sources: Open-Meteo (weather), Yahoo Finance chart API (quotes), Bing image archive (photos),
+somafm.com/channels.json (station logos, now playing). All free; none need keys.

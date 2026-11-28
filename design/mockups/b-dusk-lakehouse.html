@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusk Lakehouse</title>
+<!--
+  DIRECTION B · "Dusk Lakehouse"
+  A quiet nature-tech scene: lake, far hills, horizon light. The sky palette and the sun/moon position
+  follow the REAL clock (JS sets a handful of CSS variables once a minute). Glass cards float at the right;
+  apps sit on the water line. Dominant element: the horizon light (home) / the clock (screensaver).
+  "Something cool" = the scene itself (time-of-day aware; weather-aware later) plus a one-line "Tonight" strip.
+  Authored for 1920x1080 (1rem = 1/120 of the width = 16px). D-pad only.
+  Keys: arrows move · Enter select · Backspace/Esc back · m sound · s screensaver · a ambient layer on/off
+
+  PERFORMANCE BUDGET (hard requirement: Mali-G31, 2 GB, ARM32, WebView at 960x540 CSS px, dpr 2):
+    - scene = 5 static layers (sky gradient, sun disc, two SVG hill paths, lake gradient) painted once per minute at most
+    - exactly ONE ambient compositor layer: the water shimmer band (.ambient), transform-only, press "a" to freeze
+    - only transform/opacity animate; focus ring is an ::after fading in; shadows are static
+    - no backdrop-filter, no filters, no gradient animation; DOM well under 150 nodes
+    - measured in Chrome: 131 HTML elements on screen (182 incl. static SVG internals); running animations = shimmer band (+ avatar bob, off on TV)
+    - .lab layers are LAPTOP-ONLY previews, removed in the TV build (html.tv via ?tv=1 or the Fire TV UA)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root { color-scheme: dark;
+  --bg-0: #06121b; --bg-1: #0b1a24; --bg-2: #0e2733;
+  --ink-0: #eef7fa; --ink-1: #b9cdd6; --ink-2: #7a94a1; --ink-3: #4f6873;
+  --aqua: #4fd6e8; --aqua-deep: #1aa3bd; --teal: #2bb8a6; --warm: #f2b86a;
+  --glass: rgba(10, 30, 42, .72); --glass-edge: rgba(180, 225, 240, .16); --glass-top: rgba(255, 255, 255, .11);
+  --r: 1.25rem; --r-s: .75rem;
+  --shadow: 0 1.2rem 2.4rem rgba(0, 8, 16, .5);
+  /* scene variables, overwritten by JS from the real time of day (defaults = dusk) */
+  --sky-top: #071521; --sky-mid: #10384d; --sky-hz: #b0714a; --sun-y: 56%; --sun-x: 38%; --sun: rgba(255, 214, 160, .95); --water: #0a2230; --water-deep: #061620;
+}
+/* 16:9 stage: 1rem = 1/120 of the stage width (16px at 1920x1080). Other aspect ratios letterbox instead of reflowing. */
+html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); background: #040c12; }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+html { height: 100%; }
+body { position: absolute; inset: 0; margin: auto; width: 120rem; height: 67.5rem; }
+body { color: var(--ink-0); font-family: "Hind", "Frutiger", "Segoe UI", system-ui, sans-serif; background: var(--bg-0); }
+[tabindex] { outline: none; }
+
+/* ---------- scene (static layers) ---------- */
+.scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sky { position: absolute; inset: 0; height: 58%;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 62%, var(--sky-hz) 100%); }
+.sun { position: absolute; left: var(--sun-x); top: var(--sun-y); width: 9rem; height: 9rem; margin: -4.5rem; border-radius: 50%;
+  background: radial-gradient(circle, var(--sun) 0 38%, rgba(255, 214, 160, .25) 46%, rgba(255, 214, 160, 0) 70%); }
+.hills { position: absolute; left: 0; right: 0; top: 40%; height: 18.2%; width: 100%; }
+.lake { position: absolute; left: 0; right: 0; top: 58%; bottom: 0;
+  background: radial-gradient(28% 60% at var(--sun-x) 0%, rgba(255, 200, 140, .22), rgba(255, 200, 140, 0) 100%),
+              linear-gradient(180deg, var(--water) 0%, var(--water-deep) 100%); }
+/* the ONE ambient layer: a thin band of horizontal light lines that slides very slowly */
+.shimmer { position: absolute; left: -10%; width: 120%; top: 58.5%; height: 9rem; opacity: .22;
+  background: repeating-linear-gradient(180deg, rgba(255, 220, 170, .35) 0 1px, transparent 1px 14px);
+  -webkit-mask-image: radial-gradient(40% 100% at var(--sun-x) 0%, #000, transparent); mask-image: radial-gradient(40% 100% at var(--sun-x) 0%, #000, transparent); }
+.shimmer.ambient { animation: slide 48s ease-in-out infinite alternate; }
+html.still .shimmer.ambient { animation: none; }
+@keyframes slide { from { transform: translate3d(-1.5%, 0, 0); } to { transform: translate3d(1.5%, .3rem, 0); } }
+.mist.lab { position: absolute; left: 0; right: 0; top: 50%; height: 16%; background: linear-gradient(180deg, rgba(180, 225, 240, 0), rgba(180, 225, 240, .08) 50%, rgba(180, 225, 240, 0)); }
+html.tv .lab { display: none; }
+.pier { position: absolute; left: 3rem; bottom: 15.5rem; width: 22rem; height: 8rem; }
+
+/* ---------- top line ---------- */
+header { position: absolute; top: 3rem; left: 4rem; right: 4rem; display: flex; justify-content: space-between; align-items: flex-start; }
+.greet { font-size: .95rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.date { font-size: 1.5rem; color: var(--ink-1); margin-top: .3rem; font-weight: 300; }
+.clock { font-weight: 300; font-size: 4.8rem; line-height: 1; letter-spacing: -.03em; display: flex; align-items: baseline; gap: .5rem; justify-content: flex-end; }
+.clock .ap { font-size: 1.4rem; color: var(--ink-1); letter-spacing: .04em; }
+.topright { text-align: right; }
+.pills { display: flex; gap: .8rem; justify-content: flex-end; margin-top: .9rem; }
+.pill { display: inline-flex; align-items: center; gap: .6rem; height: 2.6rem; padding: 0 1rem; border-radius: 999px; font-size: .95rem; color: var(--ink-1);
+  background: linear-gradient(180deg, var(--glass-top), rgba(255,255,255,0) 55%), var(--glass); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.pill .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink-3); }
+body.sound .pill .dot { background: var(--aqua); box-shadow: 0 0 .5rem var(--aqua); }
+
+/* ---------- floating cards (right) ---------- */
+.cards { position: absolute; right: 4rem; top: 14.6rem; width: 34rem; display: flex; flex-direction: column; gap: 1.2rem; }
+.card { position: relative; border-radius: var(--r); padding: 1.5rem 1.8rem;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 40%, rgba(255,255,255,0) 50%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow); transition: transform .16s ease; }
+.card:focus { transform: translateX(-.4rem); will-change: transform; }
+.card h2 { margin: 0; font-size: .9rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.card .sub { font-size: .9rem; color: var(--ink-3); }
+.head { display: flex; justify-content: space-between; align-items: baseline; }
+.focusable::after { content: ""; position: absolute; inset: -.45rem; border-radius: calc(var(--r) + .45rem); pointer-events: none; opacity: 0;
+  border: .28rem solid var(--aqua); box-shadow: inset 0 0 0 .14rem rgba(255,255,255,.9); transition: opacity .12s ease; }
+.focusable:focus::after { opacity: 1; }
+
+.wx .now { display: flex; align-items: center; gap: 1.2rem; margin-top: .8rem; }
+.wx .big { font-size: 4.2rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.wx .desc { font-size: 1.15rem; color: var(--ink-1); line-height: 1.35; }
+.wx .desc b { color: var(--ink-0); font-weight: 500; }
+.wx svg.ico { width: 3.4rem; height: 3.4rem; stroke: var(--ink-1); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hourly { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; margin-top: 1.3rem; padding-top: 1rem; border-top: 1px solid rgba(180,225,240,.08); }
+.h { text-align: center; font-size: .9rem; color: var(--ink-3); }
+.h .bar { height: 2.6rem; display: flex; align-items: flex-end; justify-content: center; margin: .3rem 0; }
+.h .bar i { display: block; width: .5rem; border-radius: .25rem; background: linear-gradient(180deg, var(--aqua), var(--aqua-deep)); opacity: .85; }
+.h .t { color: var(--ink-1); font-size: 1rem; }
+
+.tick { display: grid; grid-template-columns: 4.6rem 1fr 6rem 4.8rem; align-items: center; gap: .9rem; padding: .62rem 0; border-top: 1px solid rgba(180,225,240,.08); }
+.tick:first-child { border-top: 0; margin-top: .6rem; }
+.tick .sym { font-weight: 600; font-size: 1.1rem; }
+.tick svg { width: 100%; height: 1.8rem; }
+.tick .px { text-align: right; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.tick .chg { text-align: right; font-size: .95rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tick .chg.up { color: var(--aqua); }
+.spark { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark.up { stroke: var(--aqua); }
+
+/* ---------- tonight strip + apps on the water ---------- */
+.tonight { position: absolute; left: 4rem; bottom: 15.2rem; display: flex; align-items: center; gap: 1.1rem; font-size: 1.1rem; color: var(--ink-1); }
+.tonight .k { font-size: .85rem; letter-spacing: .16em; text-transform: uppercase; color: var(--warm); font-weight: 600; margin-right: .3rem; }
+.tonight i { width: .3rem; height: .3rem; border-radius: 50%; background: var(--ink-3); display: inline-block; }
+.apps { position: absolute; left: 4rem; right: 4rem; bottom: 4.6rem; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2rem; }
+.tile { position: relative; height: 9.6rem; border-radius: var(--r); padding: 1.2rem 1.3rem; display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 42%, rgba(255,255,255,0) 50%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 1rem 2rem rgba(0,8,16,.5); transition: transform .16s ease; }
+.tile:focus { transform: translateY(-.5rem) scale(1.03); z-index: 2; will-change: transform; }
+.tile .glyph { width: 2.8rem; height: 2.8rem; border-radius: .8rem; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.5) 0, rgba(255,255,255,.1) 22%, rgba(79,214,232,.2) 60%, rgba(26,163,189,.32) 100%);
+  border: 1px solid rgba(180,225,240,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.tile .glyph svg { width: 1.5rem; height: 1.5rem; stroke: var(--ink-0); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tile .name { font-size: 1.25rem; font-weight: 500; }
+.tile .meta { font-size: .9rem; color: var(--ink-2); }
+.tile.ours .glyph { background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.6) 0, rgba(255,255,255,.12) 22%, rgba(242,184,106,.26) 60%, rgba(242,184,106,.42) 100%); }
+
+footer { position: absolute; left: 4rem; right: 4rem; bottom: 1.5rem; display: flex; justify-content: space-between; font-size: .95rem; color: var(--ink-3); }
+footer span + span { margin-left: 1.8rem; }
+footer kbd { font: inherit; font-weight: 600; color: var(--ink-2); padding: .05rem .45rem; border: 1px solid rgba(180,225,240,.18); border-radius: .35rem; margin-right: .35rem; }
+.toast { position: absolute; left: 50%; bottom: 15.6rem; transform: translate(-50%, 1rem); opacity: 0; padding: .7rem 1.3rem; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-edge); font-size: 1.05rem; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- avatar "Glim", sitting on the pier ---------- */
+.avatar { position: absolute; left: 7.2rem; bottom: 17.9rem; width: 6.4rem; height: 8rem; }
+.glim { width: 100%; height: 100%; animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 90%; }
+html.still .glim, html.tv .glim { animation: none; }  /* TV build: no idle bob, blink only; the ambient band is the single moving layer */
+.glim .eyes { transition: transform .25s ease; transform: translateX(var(--look, 0px)); }
+.glim .lids { transform-origin: 60px 70px; transition: transform .07s ease; }
+.glim.blink .lids { transform: scaleY(.1); }
+.glim.hop { animation: hop .42s cubic-bezier(.3,.7,.3,1.2) 1; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.2rem); } }
+@keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-.9rem) scale(1.03, .97); } 100% { transform: translateY(0); } }
+
+/* ---------- screensaver (.ss = overlay layer; body.saver = mode)  ---------- */
+.ss { position: absolute; inset: 0; display: none; }
+.ss .big { position: absolute; left: 0; right: 0; top: 60%; text-align: center; animation: wander 540s ease-in-out infinite alternate; } /* over the water: the sky stays clear */
+.ss .clock { justify-content: center; font-size: 12rem; color: var(--ink-1); letter-spacing: -.04em; }
+.ss .clock .ap { font-size: 2.8rem; color: var(--ink-2); }
+.ss .date { font-size: 1.6rem; color: var(--ink-2); margin-top: -.2rem; }
+.ss .wx2 { margin-top: .9rem; font-size: 1.3rem; color: var(--ink-2); }
+@keyframes wander { 0% { transform: translate(-5rem, -1rem); } 50% { transform: translate(4rem, 1.5rem); } 100% { transform: translate(-2rem, 2.5rem); } }
+body.saver header, body.saver .cards, body.saver .tonight, body.saver .apps, body.saver footer, body.saver .toast { display: none; }
+body.saver .ss { display: block; }
+body.saver .scene { opacity: .6; }
+body.saver .avatar { opacity: .5; }
+.hintline { position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); font-size: .9rem; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<div class="scene">
+  <div class="sky"></div>
+  <div class="sun"></div>
+  <div class="mist lab"></div>
+  <!-- far + near hills: two static paths -->
+  <svg class="hills" viewBox="0 0 1920 200" preserveAspectRatio="none">
+    <path d="M0 150 C 180 110 300 70 480 86 C 640 100 760 60 920 72 C 1120 86 1260 40 1440 66 C 1600 88 1760 60 1920 90 L1920 200 L0 200 Z" fill="#0f3245"/>
+    <path d="M0 200 L0 168 C 160 150 280 128 420 140 C 560 152 700 120 860 128 C 1040 136 1180 112 1360 124 C 1540 136 1720 110 1920 138 L1920 200 Z" fill="#081d29"/>
+  </svg>
+  <div class="lake"></div>
+  <div class="shimmer ambient"></div>
+  <!-- pier: a handful of static shapes -->
+  <svg class="pier" viewBox="0 0 352 128">
+    <rect x="0" y="40" width="300" height="12" rx="2" fill="#0b2431"/>
+    <rect x="0" y="52" width="300" height="5" fill="#061820"/>
+    <rect x="40" y="52" width="7" height="60" fill="#071b25"/><rect x="150" y="52" width="7" height="60" fill="#071b25"/><rect x="270" y="52" width="7" height="60" fill="#071b25"/>
+    <rect x="286" y="14" width="6" height="30" rx="2" fill="#0b2431"/><circle cx="289" cy="12" r="5" fill="#f2b86a" opacity=".9"/>
+  </svg>
+</div>
+
+<header>
+  <div>
+    <div class="greet" id="greet">Good evening</div>
+    <div class="date clock-date">Friday, November 28</div>
+  </div>
+  <div class="topright">
+    <div class="clock"><span class="clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+    <div class="pills"><div class="pill" id="soundpill"><span class="dot"></span><span id="soundlabel">Sound off</span></div></div>
+  </div>
+</header>
+
+<div class="cards">
+  <section class="card wx focusable" tabindex="0" data-name="Weather">
+    <div class="head"><h2>Weather</h2><span class="sub">sample · Open-Meteo later</span></div>
+    <div class="now">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.5 3.3 3.3 0 0 0 7 18z"/><path d="M15.5 6.5a3.5 3.5 0 0 1 4.9 4.6"/></svg>
+      <div class="big">54°</div>
+      <div class="desc">Partly cloudy<br><b>H 61</b> · <b>L 47</b> · wind 6 mph</div>
+    </div>
+    <div class="hourly" id="hourly"></div>
+  </section>
+  <section class="card mk focusable" tabindex="0" data-name="Markets">
+    <div class="head"><h2>Markets</h2><span class="sub">placeholder tickers · closed</span></div>
+    <div id="ticks"></div>
+  </section>
+</div>
+
+<!-- "Tonight" strip: the scene's one line of text -->
+<div class="tonight"><span class="k">Tonight</span><span>Sunset 4:38 PM</span><i></i><span>Full dark 5:41</span><i></i><span>Clear, 47° overnight</span><i></i><span>Waxing gibbous moon</span></div>
+
+<div class="avatar" id="avatar"></div>
+<div class="apps" id="row"></div>
+
+<footer>
+  <div><span><kbd>◂ ▸ ▴ ▾</kbd>Move</span><span><kbd>OK</kbd>Open</span><span><kbd>Back</kbd>Home</span></div>
+  <div><span><kbd>m</kbd>Sound</span><span><kbd>s</kbd>Screensaver</span><span><kbd>a</kbd>Ambient</span><span>Mockup B · Dusk Lakehouse</span></div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<div class="ss">
+  <div class="big">
+    <div class="clock"><span class="clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+    <div class="date clock-date">Friday, November 28</div>
+    <div class="wx2">54° · Partly cloudy · Low 47</div>
+  </div>
+  <div class="hintline">any key returns home · s toggles</div>
+</div>
+
+<script>
+/* ===================== CORE (shared across directions) ===================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+if (/[?&]tv=1/.test(location.search) || /AFT|Fire/.test(navigator.userAgent)) document.documentElement.classList.add('tv');
+
+function tick() {
+  const d = new Date(); let h = d.getHours(); const m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  $$('.clock-hm').forEach(e => e.textContent = `${h}:${String(m).padStart(2, '0')}`);
+  $$('.clock-ap').forEach(e => e.textContent = ap);
+  $$('.clock-date').forEach(e => e.textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+  const g = $('#greet'); if (g) g.textContent = d.getHours() < 5 ? 'Good night' : d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  paintScene(d);
+  setTimeout(tick, 1000 * (60 - d.getSeconds()) + 50);
+}
+
+let ac = null, master = null, sound = false, pad = null;
+function audio() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination); }
+  if (ac.state === 'suspended') ac.resume(); return ac;
+}
+function tone({ f = 880, to = null, dur = .15, type = 'sine', gain = .05, at = 0, cut = 5000 }) {
+  if (!sound) return; const a = audio(); const t = a.currentTime + at;
+  const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  move:   () => tone({ f: 1320, to: 1180, dur: .06, gain: .028 }),
+  select: () => { tone({ f: 784, dur: .14, gain: .04 }); tone({ f: 1175, dur: .3, gain: .034, at: .06 }); tone({ f: 1568, dur: .45, gain: .018, at: .1, type: 'triangle' }); },
+  back:   () => tone({ f: 1046, to: 740, dur: .12, gain: .032 }),
+  toggle: () => tone({ f: 988, dur: .1, gain: .03 }),
+};
+// Generative pad: 4 detuned voices -> slow lowpass (LFO) -> feedback delay. Chord changes every 14 s. Slightly lower/warmer voicing for the lake.
+const CHORDS = [[45, 52, 57, 61], [43, 50, 54, 59], [41, 48, 53, 57], [42, 50, 55, 59]];
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function startPad() {
+  const a = audio(); const bus = a.createGain(); bus.gain.value = 0;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = .6;
+  const lfo = a.createOscillator(), lfoG = a.createGain(); lfo.frequency.value = .04; lfoG.gain.value = 200; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
+  const dly = a.createDelay(1), fb = a.createGain(), wet = a.createGain(); dly.delayTime.value = .5; fb.gain.value = .4; wet.gain.value = .45;
+  dly.connect(fb).connect(dly); lp.connect(bus); lp.connect(dly); dly.connect(wet).connect(bus); bus.connect(master);
+  const voices = CHORDS[0].map((n, i) => {
+    const o1 = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+    o1.type = 'triangle'; o2.type = 'sine'; o1.detune.value = -4; o2.detune.value = 5; g.gain.value = i === 0 ? .05 : .035;
+    o1.frequency.value = o2.frequency.value = midi(n); o1.connect(g); o2.connect(g); g.connect(lp); o1.start(); o2.start(); return { o1, o2, g };
+  });
+  let ci = 0; const timer = setInterval(() => { ci = (ci + 1) % CHORDS.length; CHORDS[ci].forEach((n, i) => { voices[i].o1.frequency.setTargetAtTime(midi(n), a.currentTime, 1.4); voices[i].o2.frequency.setTargetAtTime(midi(n), a.currentTime, 1.6); }); }, 14000);
+  bus.gain.setTargetAtTime(.055, a.currentTime, 2.5);
+  return { stop() { clearInterval(timer); bus.gain.setTargetAtTime(0, a.currentTime, .8); setTimeout(() => { voices.forEach(v => { v.o1.stop(); v.o2.stop(); }); lfo.stop(); }, 3000); } };
+}
+function toggleSound() {
+  sound = !sound; document.body.classList.toggle('sound', sound);
+  $('#soundlabel').textContent = sound ? 'Sound on · ambient' : 'Sound off';
+  if (sound) { sfx.toggle(); pad = startPad(); } else if (pad) { pad.stop(); pad = null; }
+}
+
+function focusables() { return $$('.focusable').filter(e => e.offsetParent !== null); }
+function move(d) {
+  const all = focusables(); const cur = document.activeElement.classList.contains('focusable') ? document.activeElement : all[0];
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const t of all) {
+    if (t === cur) continue; const q = t.getBoundingClientRect();
+    const dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const along = dx * d[0] + dy * d[1]; if (along <= 1) continue;
+    const across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
+    const score = along + across * 2.2; if (score < bestScore) { bestScore = score; best = t; }
+  }
+  if (best) { sfx.move(); best.focus(); onFocus(best); }
+}
+let idleTimer = null;
+function armIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => setSaver(true), 180000); }
+function setSaver(on) { document.body.classList.toggle('saver', on); if (!on) { armIdle(); (focusables()[0] || {}).focus?.(); } }
+document.addEventListener('keydown', e => {
+  const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
+  if (e.key === 's' || e.key === 'S') { setSaver(!document.body.classList.contains('saver')); return; }
+  if (e.key === 'a' || e.key === 'A') { document.documentElement.classList.toggle('still'); return; }
+  if (document.body.classList.contains('saver')) { setSaver(false); e.preventDefault(); return; }
+  armIdle();
+  if (dirs[e.key]) { e.preventDefault(); move(dirs[e.key]); }
+  else if (e.key === 'Enter') { e.preventDefault(); select(document.activeElement); }
+  else if (e.key === 'Backspace' || e.key === 'Escape') { e.preventDefault(); sfx.back(); toast('Back'); }
+});
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1400); }
+
+/* ===================== direction-specific ===================== */
+// Scene palette keyed to the hour (linear interpolation between keyframes). Runs once a minute: a single repaint.
+const KEYS = [ // hour, sky-top, sky-mid, horizon, water, water-deep, sun colour
+  [0,    '#030a10', '#071a26', '#0d2f3f', '#061620', '#03101a', 'rgba(220,235,245,.85)'],
+  [5.5,  '#06121c', '#123244', '#3f5868', '#081e2a', '#04131c', 'rgba(230,240,250,.8)'],
+  [7,    '#1b3a4e', '#3e6f85', '#d9a06a', '#123749', '#0a2432', 'rgba(255,225,180,.95)'],
+  [10,   '#2a5f7f', '#5a97b4', '#bcd6df', '#1a4f66', '#0e3344', 'rgba(255,245,225,.95)'],
+  [15.5, '#1f4d69', '#4a86a3', '#c9b89a', '#17465c', '#0c2e3e', 'rgba(255,235,200,.95)'],
+  [16.7, '#102c40', '#285468', '#c27d4c', '#0f2f40', '#082230', 'rgba(255,214,160,.95)'],
+  [18,   '#071521', '#10384d', '#7a4a3a', '#0a2230', '#061620', 'rgba(255,214,160,.7)'],
+  [20,   '#040c14', '#082030', '#143545', '#071a26', '#03101a', 'rgba(220,235,245,.85)'],
+  [24,   '#030a10', '#071a26', '#0d2f3f', '#061620', '#03101a', 'rgba(220,235,245,.85)'],
+];
+const hex = c => c.length === 4 ? [1, 2, 3].map(i => parseInt(c[i] + c[i], 16)) : [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+function paintScene(d) {
+  const h = d.getHours() + d.getMinutes() / 60; const r = document.documentElement.style;
+  let i = 0; while (KEYS[i + 1][0] <= h) i++;
+  const A = KEYS[i], B = KEYS[i + 1], t = (h - A[0]) / (B[0] - A[0]);
+  r.setProperty('--sky-top', mix(A[1], B[1], t)); r.setProperty('--sky-mid', mix(A[2], B[2], t)); r.setProperty('--sky-hz', mix(A[3], B[3], t));
+  r.setProperty('--water', mix(A[4], B[4], t)); r.setProperty('--water-deep', mix(A[5], B[5], t)); r.setProperty('--sun', t < .5 ? A[6] : B[6]);
+  // sun arc 6:00-18:00; moon arc on the opposite half; both sit low near the horizon at the ends
+  const day = h >= 6 && h < 18, u = day ? (h - 6) / 12 : ((h + 6) % 24) / 12, alt = Math.sin(u * Math.PI);
+  r.setProperty('--sun-x', (22 + u * 40).toFixed(1) + '%'); r.setProperty('--sun-y', (56 - alt * 44).toFixed(1) + '%');
+}
+
+const GLIM = `<svg class="glim" viewBox="0 0 120 150" aria-label="Glim, the home companion">
+  <defs>
+    <radialGradient id="gb" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#c7f4ff"/><stop offset=".42" stop-color="#3fb8d8"/><stop offset="1" stop-color="#0b3f55"/></radialGradient>
+    <radialGradient id="gc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3b8"/><stop offset=".45" stop-color="#f2b86a" stop-opacity=".9"/><stop offset="1" stop-color="#f2b86a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="142" rx="28" ry="4.5" fill="#000" opacity=".35"/>
+  <g class="body">
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="url(#gb)"/>
+    <circle class="core" cx="60" cy="100" r="17" fill="url(#gc)"/>
+    <ellipse cx="48" cy="44" rx="17" ry="24" fill="url(#gg)" opacity=".55"/>
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+    <g class="eyes"><g class="lids">
+      <ellipse cx="48" cy="70" rx="5" ry="7.5" fill="#07202b"/><ellipse cx="72" cy="70" rx="5" ry="7.5" fill="#07202b"/>
+      <circle cx="50" cy="67" r="1.9" fill="#fff"/><circle cx="74" cy="67" r="1.9" fill="#fff"/>
+    </g></g>
+  </g></svg>`;
+$('#avatar').innerHTML = GLIM;
+setInterval(() => { $$('.glim').forEach(g => { g.classList.add('blink'); setTimeout(() => g.classList.remove('blink'), 130); }); }, 5200);
+function onFocus(el) {
+  const r = el.getBoundingClientRect(), a = $('#avatar').getBoundingClientRect();
+  const dx = (r.left + r.width / 2) - (a.left + a.width / 2);
+  $('#avatar .glim').style.setProperty('--look', Math.max(-6, Math.min(6, dx / 200)) + 'px');
+}
+function select(el) {
+  if (!el || !el.classList.contains('focusable')) return;
+  sfx.select(); const g = $('#avatar .glim'); g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); setTimeout(() => g.classList.remove('hop'), 500);
+  toast('Opening ' + (el.dataset.name || 'item') + ' …');
+}
+
+// Hourly strip (sample data)
+const HOURS = [['8 PM', 52], ['9', 50], ['10', 49], ['11', 48], ['12', 47], ['1 AM', 47]];
+$('#hourly').innerHTML = HOURS.map(([l, t]) => `<div class="h"><div>${l}</div><div class="bar"><i style="height:${(t - 40) * 10}%"></i></div><div class="t">${t}°</div></div>`).join('');
+
+const TICKS = [['SPY', 602.14, +0.42], ['AAPL', 231.08, +1.12], ['NVDA', 141.72, -0.86]];
+$('#ticks').innerHTML = TICKS.map(([sym, px, chg], i) => {
+  let s = 100 + i * 37; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let y = 14, pts = []; for (let x = 0; x <= 24; x++) { y += (rnd() - (chg > 0 ? .42 : .58)) * 4; y = Math.max(3, Math.min(27, y)); pts.push(`${x * 5},${y.toFixed(1)}`); }
+  const up = chg > 0 ? 'up' : '';
+  return `<div class="tick"><span class="sym">${sym}</span><svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline class="spark ${up}" points="${pts.join(' ')}"/></svg>
+    <div class="px">${px.toFixed(2)}</div><div class="chg ${up}">${chg > 0 ? '▴' : '▾'} ${Math.abs(chg).toFixed(2)}%</div></div>`;
+}).join('');
+
+const APPS = [
+  ['Game Night', 'Party games · ready', '<path d="M7 9h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.1 2.3L13.5 15h-3l-1.4 1.8A3.5 3.5 0 0 1 3 14.5V13a4 4 0 0 1 4-4z"/><path d="M8 12v3M6.5 13.5h3"/><circle cx="16" cy="12.5" r=".7" fill="currentColor"/><circle cx="17.8" cy="14.3" r=".7" fill="currentColor"/>', 'ours'],
+  ['Netflix', 'Continue · Ep. 4', '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M8 20h8M10 10.5l4 1.5-4 1.5z"/>'],
+  ['YouTube', 'Subscriptions', '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5z"/><path d="M10.5 9.5v5l4-2.5z"/>'],
+  ['Spotify', 'Evening · Ambient', '<circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.6-.8 5.6-.5 8 1M8.6 13.3c2-.6 4.3-.3 6.1.8M9.2 15.8c1.5-.4 3.1-.2 4.4.6"/>'],
+  ['Prime Video', 'Watchlist · 3 new', '<path d="M5 6.5h14v9H5z"/><path d="M5 18.5c4.5 1.6 9.5 1.6 14 0"/><path d="M10.5 9.3v3.6l3.2-1.8z"/>'],
+];
+$('#row').innerHTML = APPS.map(([n, m, g, cls = '']) => `<div class="tile focusable ${cls}" tabindex="0" data-name="${n}">
+  <div class="glyph"><svg viewBox="0 0 24 24">${g}</svg></div><div><div class="name">${n}</div><div class="meta">${m}</div></div></div>`).join('');
+
+tick();
+const first = $('#row .tile'); first.focus(); onFocus(first); setTimeout(() => { if (!document.activeElement.classList.contains('focusable')) { first.focus(); onFocus(first); } }, 400);
+armIdle();
+if (/[?&]saver=1/.test(location.search)) setSaver(true);   // preview helper: open straight into the screensaver
+</script>
+</body>
+</html>

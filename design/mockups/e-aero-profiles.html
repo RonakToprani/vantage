@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aero Profiles</title>
+<!-- Quick look-and-feel pass E. Static layout + tiny JS for theme/profile switching.
+     Keys: 1-4 switch background theme (Lagoon, Sunset, Meadow, Aqua) · p cycles profile (Ronak / Khushi / Anina). URL: ?theme=sunset&profile=khushi
+     Colour comes from three places: the background theme, per-app tile hues, and the avatar's outfit. -->
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); background: #000; }
+* { box-sizing: border-box; }
+body { margin: auto; position: absolute; inset: 0; width: 120rem; height: 67.5rem; overflow: hidden; color: #f4fbff; font-family: "Hind", "Segoe UI", system-ui, sans-serif; }
+
+/* ---------- background themes: three tones + two light blobs + base ---------- */
+body { background:
+    linear-gradient(112deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.08) 36%, rgba(255,255,255,0) 42%),
+    radial-gradient(34rem 20rem at 15% 18%, var(--b1), transparent 70%),
+    radial-gradient(40rem 24rem at 78% 22%, var(--b2), transparent 70%),
+    radial-gradient(70rem 30rem at 50% 110%, var(--b3), transparent 70%),
+    linear-gradient(180deg, var(--t0) 0%, var(--t1) 50%, var(--t2) 100%); }
+body.lagoon { --t0:#031c2b; --t1:#0a4a63; --t2:#0b6a62; --b1:rgba(0,220,200,.45); --b2:rgba(60,160,255,.40); --b3:rgba(120,255,210,.45); --accent:#5ff2d2; --orb:rgba(120,255,230,.5); }
+body.sunset { --t0:#1a0c2e; --t1:#7a2a4a; --t2:#f08a3c; --b1:rgba(255,120,80,.5); --b2:rgba(255,80,160,.35); --b3:rgba(255,200,80,.6); --accent:#ffb347; --orb:rgba(255,200,140,.55); }
+body.meadow { --t0:#0d3a6b; --t1:#2a8fd6; --t2:#5fc14a; --b1:rgba(255,255,255,.35); --b2:rgba(120,230,255,.4); --b3:rgba(190,255,120,.6); --accent:#c8ff5a; --orb:rgba(255,255,255,.55); }
+body.aqua   { --t0:#020a0e; --t1:#04202b; --t2:#052a3a; --b1:rgba(50,220,255,.3); --b2:rgba(40,200,170,.25); --b3:rgba(60,230,255,.35); --accent:#39e0ff; --orb:rgba(120,240,255,.45); }
+
+.orb { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.9) 0, rgba(255,255,255,.35) 10%, var(--orb) 30%, rgba(255,255,255,.04) 62%, transparent 72%);
+  box-shadow: inset 0 -1.5rem 3rem var(--orb), inset 0 .3rem .6rem rgba(255,255,255,.4), 0 2rem 5rem rgba(0,0,0,.35); }
+.o1 { width: 30rem; height: 30rem; right: -5rem; top: -9rem; } .o2 { width: 10rem; height: 10rem; left: 40rem; top: 44rem; opacity: .85; } .o3 { width: 5rem; height: 5rem; left: 95rem; top: 36rem; opacity: .8; }
+
+/* ---------- top bar ---------- */
+header { position: absolute; top: 2.6rem; left: 5rem; right: 5rem; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { font-size: 4.2rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; text-shadow: 0 .2rem 1rem rgba(0,0,0,.35); }
+.clock small { font-size: 1.3rem; margin-left: .4rem; opacity: .85; }
+.date { font-size: 1.15rem; opacity: .85; margin-top: .5rem; }
+.wx { text-align: right; font-size: 1.15rem; opacity: .95; line-height: 1.5; text-shadow: 0 1px .5rem rgba(0,0,0,.4); }
+.wx b { font-size: 2.4rem; font-weight: 400; margin-right: .6rem; }
+.themes { position: absolute; top: 2.6rem; left: 50%; transform: translateX(-50%); display: flex; gap: .6rem; }
+.themes span { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); box-shadow: 0 .3rem .8rem rgba(0,0,0,.4); }
+.themes span.on { border-color: #fff; box-shadow: 0 0 0 .25rem var(--accent); }
+.themes .lagoon { background: linear-gradient(135deg,#0a4a63,#5ff2d2); } .themes .sunset { background: linear-gradient(135deg,#7a2a4a,#ffb347); } .themes .meadow { background: linear-gradient(135deg,#2a8fd6,#5fc14a); } .themes .aqua { background: linear-gradient(135deg,#04202b,#39e0ff); }
+.themes + .hint { position: absolute; top: 5.4rem; left: 50%; transform: translateX(-50%); font-size: .85rem; opacity: .6; letter-spacing: .1em; }
+
+/* ---------- profile column ---------- */
+.profile { position: absolute; left: 5rem; top: 12rem; width: 22rem; text-align: center; }
+.profile .who { font-size: 2.2rem; font-weight: 400; text-shadow: 0 .2rem 1rem rgba(0,0,0,.4); }
+.profile .who small { display: block; font-size: .9rem; letter-spacing: .2em; text-transform: uppercase; opacity: .7; }
+.profile svg { width: 17rem; height: 36rem; margin-top: 1rem; filter: drop-shadow(0 2rem 2rem rgba(0,0,0,.5)); }
+.floor { position: absolute; left: 4rem; bottom: 9.5rem; width: 24rem; height: 4rem; border-radius: 50%; background: radial-gradient(ellipse, var(--orb), transparent 70%); }
+.switch { position: absolute; left: 5rem; bottom: 3.6rem; width: 22rem; display: flex; justify-content: center; gap: .8rem; }
+.switch div { padding: .45rem 1rem; border-radius: 999px; font-size: 1rem; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.3); }
+.switch div.on { background: var(--accent); color: #06202a; border-color: #fff; font-weight: 600; }
+
+/* ---------- glossy tiles ---------- */
+.rows { position: absolute; left: 30rem; right: 5rem; top: 11.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.row h2 { margin: 0 0 .6rem .8rem; font-size: 1rem; letter-spacing: .2em; text-transform: uppercase; opacity: .85; font-weight: 500; text-shadow: 0 1px .4rem rgba(0,0,0,.5); }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.1rem; }
+.tile { position: relative; height: 9.6rem; border-radius: .9rem; padding: 1rem 1.2rem; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+  background: linear-gradient(180deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.12) 48%, rgba(255,255,255,0) 50%), linear-gradient(180deg, var(--c1), var(--c2));
+  border: 1px solid rgba(255,255,255,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1rem 2rem rgba(0,0,0,.45); }
+.tile::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.18)); }
+.tile .n { font-size: 1.45rem; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.tile .m { font-size: .9rem; opacity: .9; }
+.tile .g { position: absolute; top: .9rem; left: 1.2rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, rgba(255,255,255,.35) 45%, rgba(255,255,255,.08) 100%); box-shadow: inset 0 -.3rem .5rem rgba(0,0,0,.25); }
+.tile.focus { transform: scale(1.07); z-index: 2; border-color: #fff; box-shadow: 0 0 0 .25rem var(--accent), 0 0 2.4rem var(--accent), inset 0 1px 0 #fff, 0 1rem 2rem rgba(0,0,0,.45); }
+/* per-app hue (plain names, no marks) */
+.gn { --c1:#ff9d2e; --c2:#c4420c; } .nf { --c1:#e03a3a; --c2:#6b0c14; } .yt { --c1:#ff5a4a; --c2:#8a1a16; } .sp { --c1:#3ad66b; --c2:#0d6b35; } .pv { --c1:#3aa8ff; --c2:#0e3f8a; }
+.dp { --c1:#5b7cff; --c2:#1b2a7a; } .mx { --c1:#7a5cff; --c2:#2b1a7a; } .hu { --c1:#39e07a; --c2:#0c5a3a; } .tw { --c1:#b07cff; --c2:#4a1d8a; } .px { --c1:#ffb53a; --c2:#8a4d0c; } .at { --c1:#8f9bb0; --c2:#2f3744; } .all { --c1:rgba(255,255,255,.22); --c2:rgba(0,0,0,.25); }
+.mk { --c1:rgba(10,60,80,.75); --c2:rgba(2,20,32,.85); height: 7.6rem; }
+.mk .v { position: absolute; right: 1.2rem; bottom: .9rem; font-size: 1.7rem; font-weight: 300; } .mk .v.up { color: var(--accent); }
+.mk .n { font-size: 1.25rem; } .mk .m { display: none; }  /* keep the sparkline clear of text */
+.mk svg { position: absolute; left: 1.2rem; right: 7rem; bottom: 1.1rem; height: 2rem; } .mk polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
+footer { position: absolute; left: 30rem; right: 5rem; bottom: 1.6rem; display: flex; justify-content: space-between; font-size: .9rem; opacity: .6; }
+</style>
+</head>
+<body class="lagoon">
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+
+<header>
+  <div><div class="clock">7:42<small>PM</small></div><div class="date">Friday, November 28</div></div>
+  <div class="wx"><b>54°</b>Partly cloudy · H 61 L 47<br>Sunset 4:38 · Clear after 9 PM · Waning gibbous</div>
+</header>
+<div class="themes" id="themes"><span class="lagoon on"></span><span class="sunset"></span><span class="meadow"></span><span class="aqua"></span></div>
+<div class="hint">THEME · 1 2 3 4</div>
+
+<div class="profile" id="profile"></div>
+<div class="floor"></div>
+<div class="switch" id="switch"><div class="on">Ronak</div><div>Khushi</div><div>Anina</div></div>
+
+<div class="rows">
+  <div class="row"><h2>Apps &amp; games</h2><div class="grid">
+    <div class="tile gn focus"><span class="g"></span><div class="n">Game Night</div><div class="m">4 games ready</div></div>
+    <div class="tile nf"><span class="g"></span><div class="n">Netflix</div><div class="m">Continue · Ep. 4</div></div>
+    <div class="tile yt"><span class="g"></span><div class="n">YouTube</div><div class="m">Subscriptions</div></div>
+    <div class="tile sp"><span class="g"></span><div class="n">Spotify</div><div class="m">Evening mix</div></div>
+    <div class="tile pv"><span class="g"></span><div class="n">Prime Video</div><div class="m">Watchlist · 3</div></div>
+    <div class="tile dp"><span class="g"></span><div class="n">Disney+</div><div class="m">New this week</div></div>
+    <div class="tile mx"><span class="g"></span><div class="n">Max</div><div class="m"></div></div>
+    <div class="tile hu"><span class="g"></span><div class="n">Hulu</div><div class="m"></div></div>
+    <div class="tile tw"><span class="g"></span><div class="n">Twitch</div><div class="m">2 live</div></div>
+    <div class="tile px"><span class="g"></span><div class="n">Plex</div><div class="m">Home server</div></div>
+    <div class="tile at"><span class="g"></span><div class="n">Apple TV</div><div class="m"></div></div>
+    <div class="tile all"><div class="n">All apps ›</div><div class="m">23 installed</div></div>
+  </div></div>
+  <div class="row"><h2>Markets · placeholder tickers</h2><div class="grid" style="grid-template-columns:repeat(5,1fr)">
+    <div class="tile mk"><div class="n">SPY</div><div class="m">S&amp;P 500</div><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,18 20,16 40,12 60,13 80,9 100,6"/></svg><div class="v up">▴0.42%</div></div>
+    <div class="tile mk"><div class="n">AAPL</div><div class="m">Apple</div><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,20 20,14 40,15 60,9 80,10 100,4"/></svg><div class="v up">▴1.12%</div></div>
+    <div class="tile mk"><div class="n">NVDA</div><div class="m">NVIDIA</div><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,6 20,10 40,8 60,14 80,13 100,18" style="stroke:#9fbccb"/></svg><div class="v">▾0.86%</div></div>
+    <div class="tile mk"><div class="n">VTI</div><div class="m">Total market</div><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,16 25,15 50,13 75,12 100,10"/></svg><div class="v up">▴0.21%</div></div>
+    <div class="tile mk"><div class="n">BTC</div><div class="m">Bitcoin</div><svg viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,14 20,18 40,10 60,12 80,6 100,8"/></svg><div class="v up">▴2.4%</div></div>
+  </div></div>
+</div>
+<footer><span>◂ ▸ ▴ ▾ Move · OK Open · Back · p Profile</span><span>Quick mockup E · Aero Profiles · static</span></footer>
+
+<script>
+// Avatars: hand-drawn SVG stand-ins showing the intended build and hair; the real ones would be rendered 3D (Mixamo-style) sprites.
+const RONAK = `<svg viewBox="0 0 160 340">
+<defs>
+ <linearGradient id="skin" x1="0" x2="1"><stop offset="0" stop-color="#7a4a2a"/><stop offset=".45" stop-color="#a86a3e"/><stop offset="1" stop-color="#6a3d20"/></linearGradient>
+ <linearGradient id="tee" x1="0" x2="1"><stop offset="0" stop-color="#0d4a6e"/><stop offset=".45" stop-color="#2fa6e0"/><stop offset="1" stop-color="#0a3552"/></linearGradient>
+ <linearGradient id="jean" x1="0" x2="1"><stop offset="0" stop-color="#15212c"/><stop offset=".5" stop-color="#34495e"/><stop offset="1" stop-color="#101922"/></linearGradient>
+ <radialGradient id="hair" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3a2416"/><stop offset="1" stop-color="#120a05"/></radialGradient>
+</defs>
+<!-- legs: relaxed stance -->
+<path d="M58 182h44l6 96-4 40H88l-6-78-6 78H60l-4-40z" fill="url(#jean)"/>
+<path d="M54 316h30l2 12H50zM86 316h30l4 12H86z" fill="#1d1d22"/><path d="M52 322h32M88 322h32" stroke="#fff" stroke-opacity=".5"/>
+<!-- torso: V-shape, broad shoulders, narrow waist -->
+<path d="M44 92c10-10 62-10 72 0l6 60-8 34H46l-8-34z" fill="url(#tee)"/>
+<path d="M64 128c8 6 24 6 32 0" stroke="rgba(0,0,0,.25)" fill="none"/><path d="M80 96v88" stroke="rgba(0,0,0,.18)"/>
+<!-- arms: defined biceps/forearms -->
+<path d="M44 92c-16 6-26 30-24 58l6 40 14-2-4-44c2-16 6-28 14-40z" fill="url(#skin)"/>
+<path d="M116 92c16 6 26 30 24 58l-6 40-14-2 4-44c-2-16-6-28-14-40z" fill="url(#skin)"/>
+<path d="M28 150c-2-18 4-34 14-44" stroke="rgba(255,255,255,.25)" fill="none"/><path d="M132 150c2-18-4-34-14-44" stroke="rgba(255,255,255,.25)" fill="none"/>
+<circle cx="29" cy="195" r="9" fill="url(#skin)"/><circle cx="131" cy="195" r="9" fill="url(#skin)"/>
+<!-- neck + head -->
+<rect x="70" y="70" width="20" height="24" rx="6" fill="url(#skin)"/>
+<ellipse cx="80" cy="52" rx="24" ry="28" fill="url(#skin)"/>
+<!-- curly hair: cluster of circles -->
+<g fill="url(#hair)"><circle cx="58" cy="36" r="11"/><circle cx="68" cy="26" r="12"/><circle cx="82" cy="22" r="13"/><circle cx="96" cy="27" r="12"/><circle cx="104" cy="38" r="10"/><circle cx="62" cy="48" r="7"/><circle cx="100" cy="50" r="7"/><circle cx="80" cy="30" r="10"/></g>
+<path d="M60 44c6-10 34-10 40 0" fill="url(#hair)"/>
+<!-- face -->
+<ellipse cx="70" cy="54" rx="3" ry="3.5" fill="#1a0f08"/><ellipse cx="90" cy="54" rx="3" ry="3.5" fill="#1a0f08"/>
+<path d="M64 46c3-3 9-3 12-1M84 45c3-2 9-2 12 1" stroke="#1a0f08" stroke-width="2" fill="none"/>
+<path d="M72 66c4 4 12 4 16 0" stroke="#3a1a10" stroke-width="2" fill="none"/>
+<path d="M66 42c0-8 28-8 28 0" stroke="rgba(255,255,255,.25)" fill="none"/>
+</svg>`;
+const KHUSHI = `<svg viewBox="0 0 160 340">
+<defs>
+ <linearGradient id="skin2" x1="0" x2="1"><stop offset="0" stop-color="#8a5a38"/><stop offset=".45" stop-color="#c58a5c"/><stop offset="1" stop-color="#7a4a2c"/></linearGradient>
+ <linearGradient id="top" x1="0" x2="1"><stop offset="0" stop-color="#b0206e"/><stop offset=".45" stop-color="#ff5fb0"/><stop offset="1" stop-color="#8a1a58"/></linearGradient>
+ <linearGradient id="pants" x1="0" x2="1"><stop offset="0" stop-color="#e9e2d6"/><stop offset=".5" stop-color="#fffaf0"/><stop offset="1" stop-color="#cfc6b8"/></linearGradient>
+ <radialGradient id="hair2" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#2a1a12"/><stop offset="1" stop-color="#0d0705"/></radialGradient>
+</defs>
+<!-- long wavy hair behind -->
+<path d="M44 60c-10 40-14 90-4 130 8 6 16 2 22-6l4-80h28l4 80c6 8 14 12 22 6 10-40 6-90-4-130-10-22-62-22-72 0z" fill="url(#hair2)"/>
+<path d="M60 186h40l6 92-4 40H92l-8-78-8 78H62l-4-40z" fill="url(#pants)"/>
+<path d="M56 316h30l2 12H52zM88 316h30l4 12H88z" fill="#2a2028"/>
+<!-- fitted top, slimmer frame -->
+<path d="M50 92c8-8 52-8 60 0l4 56-6 38H52l-6-38z" fill="url(#top)"/>
+<path d="M50 92c-12 8-20 30-18 56l6 36 12-2-4-40c2-14 6-26 12-38z" fill="url(#skin2)"/>
+<path d="M110 92c12 8 20 30 18 56l-6 36-12-2 4-40c-2-14-6-26-12-38z" fill="url(#skin2)"/>
+<circle cx="37" cy="190" r="8" fill="url(#skin2)"/><circle cx="123" cy="190" r="8" fill="url(#skin2)"/>
+<rect x="71" y="70" width="18" height="24" rx="6" fill="url(#skin2)"/>
+<ellipse cx="80" cy="52" rx="22" ry="27" fill="url(#skin2)"/>
+<!-- hair front + waves -->
+<path d="M56 50c-2-22 10-34 24-34s26 12 24 34c-6-12-12-16-24-16s-18 4-24 16z" fill="url(#hair2)"/>
+<path d="M40 110c6 20 2 40 6 60M120 110c-6 20-2 40-6 60" stroke="rgba(255,255,255,.18)" fill="none"/>
+<ellipse cx="71" cy="55" rx="3" ry="3.6" fill="#1a0f08"/><ellipse cx="89" cy="55" rx="3" ry="3.6" fill="#1a0f08"/>
+<path d="M65 47c3-3 9-3 12-1M83 46c3-2 9-2 12 1" stroke="#1a0f08" stroke-width="1.8" fill="none"/>
+<path d="M73 67c3 4 11 4 14 0" stroke="#a0304a" stroke-width="2" fill="none"/>
+<circle cx="56" cy="62" r="3" fill="#ffd36e"/><circle cx="104" cy="62" r="3" fill="#ffd36e"/>
+</svg>`;
+const ANINA = `<svg viewBox="0 0 160 340">
+<defs>
+ <linearGradient id="skin3" x1="0" x2="1"><stop offset="0" stop-color="#b07a52"/><stop offset=".45" stop-color="#e2ad82"/><stop offset="1" stop-color="#9c6a44"/></linearGradient>
+ <linearGradient id="hood" x1="0" x2="1"><stop offset="0" stop-color="#0d6b5a"/><stop offset=".45" stop-color="#2ad1b0"/><stop offset="1" stop-color="#0a4a40"/></linearGradient>
+ <linearGradient id="pants3" x1="0" x2="1"><stop offset="0" stop-color="#1c1c2a"/><stop offset=".5" stop-color="#3b3b5c"/><stop offset="1" stop-color="#15151f"/></linearGradient>
+ <radialGradient id="hair3" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#4a2a14"/><stop offset="1" stop-color="#1a0e06"/></radialGradient>
+</defs>
+<path d="M60 190h40l6 90-4 40H92l-8-76-8 76H62l-4-40z" fill="url(#pants3)"/>
+<path d="M56 316h30l2 12H52zM88 316h30l4 12H88z" fill="#f2f2f2"/>
+<path d="M46 96c10-10 58-10 68 0l6 54-8 42H48l-8-42z" fill="url(#hood)"/>
+<path d="M62 110h36v30H62z" fill="rgba(0,0,0,.18)"/><path d="M58 96c6-10 38-10 44 0" stroke="rgba(255,255,255,.35)" fill="none" stroke-width="3"/>
+<path d="M46 96c-12 8-20 30-18 56l6 36 12-2-4-40c2-14 6-26 12-38z" fill="url(#hood)"/>
+<path d="M114 96c12 8 20 30 18 56l-6 36-12-2 4-40c-2-14-6-26-12-38z" fill="url(#hood)"/>
+<circle cx="33" cy="190" r="8" fill="url(#skin3)"/><circle cx="127" cy="190" r="8" fill="url(#skin3)"/>
+<rect x="71" y="72" width="18" height="24" rx="6" fill="url(#skin3)"/>
+<ellipse cx="80" cy="52" rx="22" ry="27" fill="url(#skin3)"/>
+<path d="M54 64c-4-30 8-46 26-46s30 16 26 46c-4-8-6-10-8-10-4 0-8 2-18 2s-14-2-18-2c-2 0-4 2-8 10z" fill="url(#hair3)"/>
+<circle cx="70" cy="56" r="7" fill="none" stroke="#111" stroke-width="2"/><circle cx="90" cy="56" r="7" fill="none" stroke="#111" stroke-width="2"/><path d="M77 56h6" stroke="#111" stroke-width="2"/>
+<ellipse cx="70" cy="56" rx="2.6" ry="3.2" fill="#1a0f08"/><ellipse cx="90" cy="56" rx="2.6" ry="3.2" fill="#1a0f08"/>
+<path d="M73 68c3 4 11 4 14 0" stroke="#8a3a2a" stroke-width="2" fill="none"/>
+</svg>`;
+const PROFILES = { ronak: { name: 'Ronak', svg: RONAK, hi: 'Good evening' }, khushi: { name: 'Khushi', svg: KHUSHI, hi: 'Hey' }, anina: { name: 'Anina', svg: ANINA, hi: 'Hi' } };
+const q = new URLSearchParams(location.search);
+let theme = q.get('theme') || 'lagoon', profile = q.get('profile') || 'ronak';
+function apply() {
+  document.body.className = theme;
+  document.querySelectorAll('#themes span').forEach(s => s.classList.toggle('on', s.classList.contains(theme)));
+  const p = PROFILES[profile];
+  document.getElementById('profile').innerHTML = `<div class="who"><small>${p.hi}</small>${p.name}</div>${p.svg}`;
+  document.querySelectorAll('#switch div').forEach(d => d.classList.toggle('on', d.textContent === p.name));
+}
+document.addEventListener('keydown', e => {
+  const t = { '1': 'lagoon', '2': 'sunset', '3': 'meadow', '4': 'aqua' }[e.key]; if (t) theme = t;
+  if (e.key === 'p') { const o = ['ronak','khushi','anina']; profile = o[(o.indexOf(profile) + 1) % 3]; }
+  apply();
+});
+apply();
+</script>
+</body>
+</html>

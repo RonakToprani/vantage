@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1080p TV at density 320: 1dp = 2px (960x540dp). Hero sits centred; Down moves it to the corner and shows the apps. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#05080D">
+
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:contentDescription="@null" />
+    <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/topshade" />
+    <View android:id="@+id/shade" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/shade" />
+
+    <!-- hero: date, clock, greeting, weather -->
+    <LinearLayout android:id="@+id/hero" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center_horizontal" android:layout_gravity="center">
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="EEEE, MMMM d" android:format24Hour="EEEE, MMMM d"
+            android:textAllCaps="true" android:letterSpacing="0.2" android:textSize="10sp"
+            android:fontFamily="sans-serif-medium" android:textColor="#D9F3F5F7"
+            android:shadowColor="#99000000" android:shadowRadius="12" android:shadowDy="1" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="bottom" android:layout_marginTop="2dp">
+            <TextClock android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format12Hour="h:mm" android:format24Hour="H:mm"
+                android:textSize="104sp" android:letterSpacing="-0.03" android:includeFontPadding="false"
+                android:fontFamily="sans-serif-medium" android:textColor="#FFFFFF"
+                android:shadowColor="#B3000000" android:shadowRadius="22" android:shadowDy="2" />
+            <TextView android:id="@+id/ampm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="24sp" android:layout_marginStart="8dp" android:layout_marginBottom="12dp" android:includeFontPadding="false"
+                android:fontFamily="sans-serif-medium" android:textColor="#D9FFFFFF"
+                android:shadowColor="#B3000000" android:shadowRadius="14" android:shadowDy="1" />
+        </LinearLayout>
+        <TextView android:id="@+id/greeting" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textSize="24sp" android:fontFamily="sans-serif-medium" android:textColor="#FFFFFF"
+            android:shadowColor="#B3000000" android:shadowRadius="16" android:shadowDy="1" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:gravity="center_vertical" android:layout_marginTop="12dp">
+            <ImageView android:id="@+id/wxIcon" android:layout_width="15dp" android:layout_height="15dp" android:layout_marginEnd="7dp"
+                android:contentDescription="@null" android:visibility="invisible" />
+            <TextView android:id="@+id/wx" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="13sp" android:fontFamily="sans-serif" android:textColor="#E6FFFFFF"
+                android:shadowColor="#B3000000" android:shadowRadius="12" android:shadowDy="1" android:text="" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- name, radio, markets -->
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="end"
+        android:layout_gravity="end|top" android:layout_marginEnd="56dp" android:layout_marginTop="40dp">
+        <TextView android:id="@+id/who" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="9.5sp" android:textColor="#E6FFFFFF" android:fontFamily="sans-serif-medium"
+            android:shadowColor="#99000000" android:shadowRadius="10" android:shadowDy="1" />
+        <TextView android:id="@+id/music" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp"
+            android:textSize="7sp" android:letterSpacing="0.18" android:fontFamily="sans-serif-medium" android:textColor="#B3FFFFFF"
+            android:shadowColor="#99000000" android:shadowRadius="10" android:shadowDy="1" />
+        <LinearLayout android:id="@+id/markets" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="end" android:layout_marginTop="12dp"
+            android:padding="8dp" android:focusable="true" />
+    </LinearLayout>
+
+    <!-- apps: hidden in the centre view, slides up in browse -->
+    <LinearLayout android:id="@+id/rowBlock" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_gravity="bottom"
+        android:layout_marginStart="44dp" android:layout_marginEnd="44dp" android:layout_marginBottom="40dp" android:alpha="0" android:clipChildren="false" android:clipToPadding="false">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+            android:text="APPS" android:textSize="7sp" android:letterSpacing="0.22"
+            android:fontFamily="sans-serif-medium" android:textColor="#B3FFFFFF" android:shadowColor="#99000000" android:shadowRadius="8" />
+        <HorizontalScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:scrollbars="none" android:clipChildren="false" android:clipToPadding="false"
+            android:paddingTop="10dp" android:paddingBottom="10dp" android:paddingStart="12dp" android:paddingEnd="12dp"
+            android:focusable="false" android:descendantFocusability="afterDescendants">
+            <LinearLayout android:id="@+id/row" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:clipChildren="false" android:clipToPadding="false" />
+        </HorizontalScrollView>
+        <TextView android:id="@+id/caption" android:layout_width="wrap_content" android:layout_height="17dp"
+            android:layout_marginTop="6dp" android:layout_marginStart="12dp" android:textSize="10sp" android:fontFamily="sans-serif" android:textColor="#E6FFFFFF"
+            android:shadowColor="#99000000" android:shadowRadius="8" />
+    </LinearLayout>
+
+    <!-- markets detail -->
+    <FrameLayout android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="#F405080D" android:visibility="gone" android:clickable="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:layout_marginStart="112dp" android:layout_marginEnd="112dp" android:layout_marginTop="60dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MARKETS"
+                android:textSize="8sp" android:letterSpacing="0.22" android:fontFamily="sans-serif-medium" android:textColor="#80F3F5F7" />
+            <LinearLayout android:id="@+id/detailRows" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="14dp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:text="Live  ·  today's trace in 5-minute steps  ·  refreshed every 30 s  ·  Back to return" android:textSize="7sp" android:letterSpacing="0.1" android:textColor="#59F3F5F7" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- radio dial: Left/Right tune, OK/Back close -->
+    <FrameLayout android:id="@+id/radio" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="#E605080D" android:visibility="gone" android:clickable="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:gravity="center_horizontal" android:layout_gravity="center">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RADIO"
+                android:textSize="8sp" android:letterSpacing="0.3" android:fontFamily="sans-serif-medium" android:textColor="#80F3F5F7" />
+            <LinearLayout android:id="@+id/dial" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="26dp" />
+            <TextView android:id="@+id/dialName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp"
+                android:textSize="22sp" android:fontFamily="sans-serif-medium" android:textColor="#FFFFFF" />
+            <TextView android:id="@+id/dialGenre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:textSize="10sp" android:letterSpacing="0.16" android:fontFamily="sans-serif" android:textColor="#B3F3F5F7" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="40dp"
+                android:text="◀  ▶  TUNE      OK  CLOSE      ▶❚❚  OFF" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" android:textColor="#59F3F5F7" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="end|bottom" android:layout_marginEnd="56dp" android:layout_marginBottom="22dp"
+        android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" android:textColor="#B3FFFFFF"
+        android:shadowColor="#99000000" android:shadowRadius="8" />
+    <TextView android:id="@+id/hint" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="start|bottom" android:layout_marginStart="56dp" android:layout_marginBottom="22dp"
+        android:text="▼  APPS      ▶❚❚  MUSIC      ◀◀ ▶▶  STATION" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" android:textColor="#80FFFFFF"
+        android:shadowColor="#99000000" android:shadowRadius="8" />
+</FrameLayout>

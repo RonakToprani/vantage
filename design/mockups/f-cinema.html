@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinema Home</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a fixed 1920x1080 TV stage, scaled to fit whatever screen views it. One scene image, type on top, one row of artwork. */
+  :root {
+    --bg: #07090d;            /* page ground behind the stage */
+    --ink: #f3f5f7;           /* primary text */
+    --ink-70: rgba(243,245,247,.72);
+    --ink-50: rgba(243,245,247,.5);
+    --ink-30: rgba(243,245,247,.3);
+    --ring: rgba(255,255,255,.92);
+    --shade: rgba(0,0,0,.55);
+    --font: "Inter", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0; }
+  #fit { position: fixed; inset: 0; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; overflow: hidden; background: #0a0f16;
+    font-variant-numeric: tabular-nums; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* screensaver: one slow transform on the single background layer */
+  #stage.saver #scene { animation: drift 90s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: scale(1); } to { transform: scale(1.045) translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { #stage.saver #scene { animation: none; } }
+
+  .ui { position: absolute; inset: 0; transition: opacity .5s ease; }
+  #stage.saver .ui { opacity: 0; }
+  .clock { position: absolute; left: 112px; top: 92px; }
+  .clock .date { font-size: 19px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-50); }
+  .clock .time { margin-top: 10px; font-size: 176px; font-weight: 200; line-height: .9; letter-spacing: -.035em; }
+  .clock .time small { font-size: 40px; font-weight: 300; letter-spacing: 0; margin-left: 14px; color: var(--ink-70); vertical-align: 18px; }
+  .clock .wx { margin-top: 28px; display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 300; color: var(--ink-70); }
+  .clock .wx svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .clock .wx b { font-weight: 400; color: var(--ink); }
+  .clock .wx .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-30); }
+
+  .top-right { position: absolute; right: 112px; top: 92px; display: flex; flex-direction: column; align-items: flex-end; gap: 44px; }
+  .who { display: flex; align-items: center; gap: 16px; font-size: 18px; color: var(--ink-70); }
+  .who .ava { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--ink-30); display: grid; place-items: center; font-size: 17px; font-weight: 500; color: var(--ink); }
+  .markets { display: grid; grid-template-columns: auto auto auto; column-gap: 28px; row-gap: 14px; font-size: 17px; align-items: baseline; }
+  .markets .t { color: var(--ink-70); letter-spacing: .04em; }
+  .markets .p { color: var(--ink); text-align: right; min-width: 70px; }
+  .markets .c { color: var(--ink-50); text-align: right; min-width: 64px; }
+  .markets .c.up::before { content: "▲"; font-size: 9px; margin-right: 6px; vertical-align: 2px; }
+  .markets .c.dn::before { content: "▼"; font-size: 9px; margin-right: 6px; vertical-align: 2px; }
+  .markets .note { grid-column: 1 / -1; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-30); margin-top: 6px; }
+
+  .row { position: absolute; left: 112px; right: 112px; bottom: 96px; }
+  .row .label { font-size: 14px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-50); margin-bottom: 22px; }
+  .tiles { display: flex; gap: 26px; align-items: flex-start; }
+  .tile { position: relative; width: 318px; height: 179px; border-radius: 14px; overflow: hidden; flex: none; outline: none;
+    transform: translateZ(0); transition: transform .18s cubic-bezier(.2,.7,.2,1), box-shadow .18s; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .tile canvas { width: 100%; height: 100%; display: block; }
+  .tile .name { position: absolute; left: 20px; bottom: 16px; font-size: 19px; font-weight: 500; letter-spacing: -.01em; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ring); opacity: 0; transition: opacity .18s; }
+  .tile:focus { transform: translateZ(0) scale(1.08); box-shadow: 0 30px 70px rgba(0,0,0,.6); z-index: 2; }
+  .tile:focus::after { opacity: 1; }
+  .caption { height: 34px; margin-top: 26px; font-size: 20px; font-weight: 300; color: var(--ink-70); }
+  .caption b { font-weight: 400; color: var(--ink); }
+
+  .saver-clock { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #stage.saver .saver-clock { opacity: 1; }
+  .saver-clock .time { font-size: 224px; font-weight: 200; letter-spacing: -.04em; line-height: 1; }
+  .saver-clock .time small { font-size: 46px; font-weight: 300; margin-left: 16px; color: var(--ink-70); vertical-align: 26px; }
+  .saver-clock .sub { margin-top: 22px; font-size: 22px; font-weight: 300; color: var(--ink-50); letter-spacing: .02em; }
+
+  .keys { position: absolute; left: 112px; bottom: 36px; font-size: 13px; letter-spacing: .08em; color: var(--ink-30); }
+  .keys kbd { font: inherit; color: var(--ink-50); margin-right: 4px; }
+  .mock { position: absolute; right: 112px; bottom: 36px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-30); }
+</style>
+
+<div id="fit">
+  <div id="stage" tabindex="-1">
+    <canvas id="scene" width="1920" height="1080"></canvas>
+
+    <div class="ui">
+      <div class="clock">
+        <div class="date" id="date">Saturday, November 28</div>
+        <div class="time"><span id="time">7:42</span><small id="ampm">PM</small></div>
+        <div class="wx">
+          <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5 3.5 3.5 0 0 1 17.5 18H7z"/></svg>
+          <span><b>54°</b> Partly cloudy</span><span class="dot"></span><span>Sunset 4:38</span><span class="dot"></span><span>Clear after 9</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="who"><span>Ronak</span><span class="ava">R</span></div>
+        <div class="markets">
+          <span class="t">SPY</span><span class="p">602.14</span><span class="c up">0.42%</span>
+          <span class="t">AAPL</span><span class="p">231.08</span><span class="c up">1.12%</span>
+          <span class="t">NVDA</span><span class="p">141.72</span><span class="c dn">0.86%</span>
+          <span class="t">BTC</span><span class="p">96,410</span><span class="c up">2.4%</span>
+          <span class="note">Placeholder tickers · closed 4:00 PM</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Continue</div>
+        <div class="tiles" id="tiles"></div>
+        <div class="caption" id="caption"></div>
+      </div>
+
+      <div class="keys"><kbd>◀ ▶</kbd> move &nbsp; <kbd>OK</kbd> open &nbsp; <kbd>S</kbd> screensaver</div>
+      <div class="mock">Mockup F · Cinema · static scene, real app artwork in production</div>
+    </div>
+
+    <div class="saver-clock">
+      <div class="time"><span id="stime">7:42</span><small id="sampm">PM</small></div>
+      <div class="sub">Saturday, November 28 &nbsp;·&nbsp; 54° Partly cloudy &nbsp;·&nbsp; Low 47</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- fit the 1920x1080 stage to the viewport ---------- */
+const stage = document.getElementById('stage');
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `translate(-50%, -50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+
+/* ---------- clock ---------- */
+function tick() {
+  const d = new Date(); let h = d.getHours(); const ampm = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  const t = `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
+  for (const id of ['time', 'stime']) document.getElementById(id).textContent = t;
+  for (const id of ['ampm', 'sampm']) document.getElementById(id).textContent = ampm;
+  document.getElementById('date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+tick(); setInterval(tick, 10000);
+
+/* ---------- the scene: drawn once; on the TV this is a baked image ---------- */
+(function drawScene() {
+  const c = document.getElementById('scene'), g = c.getContext('2d'), W = c.width, H = c.height;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // sky: night blue to a thin warm horizon
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#05080d'); sky.addColorStop(.45, '#0d1620'); sky.addColorStop(.72, '#1c2b38'); sky.addColorStop(.80, '#3a4a55'); sky.addColorStop(.86, '#1a2430'); sky.addColorStop(1, '#070a0e');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  // afterglow
+  const glow = g.createRadialGradient(W * .62, H * .80, 10, W * .62, H * .80, 900);
+  glow.addColorStop(0, 'rgba(214,150,96,.42)'); glow.addColorStop(.35, 'rgba(160,110,80,.16)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  // sparse stars
+  for (let i = 0; i < 160; i++) { const x = rnd() * W, y = rnd() * H * .55, r = rnd() * 1.1 + .2; g.fillStyle = `rgba(255,255,255,${.15 + rnd() * .5})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  // ridges with aerial perspective (far = lighter, bluer; near = darker)
+  const ridges = [
+    { base: .80, amp: 60, freq: .0016, col: '#2a3946', alpha: .9 },
+    { base: .83, amp: 80, freq: .0022, col: '#1f2c37', alpha: .95 },
+    { base: .87, amp: 95, freq: .0031, col: '#141d26', alpha: 1 },
+    { base: .92, amp: 110, freq: .0041, col: '#0b1117', alpha: 1 },
+  ];
+  const noise = (x, f, o) => Math.sin(x * f + o) * .6 + Math.sin(x * f * 2.3 + o * 1.7) * .3 + Math.sin(x * f * 5.1 + o * .4) * .1;
+  ridges.forEach((r, i) => {
+    g.globalAlpha = r.alpha; g.fillStyle = r.col; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 6) g.lineTo(x, H * r.base + noise(x, r.freq, i * 13.7) * r.amp - i * 10);
+    g.lineTo(W, H); g.closePath(); g.fill();
+    // mist band sitting on each ridge
+    const m = g.createLinearGradient(0, H * r.base - 30, 0, H * r.base + 70);
+    m.addColorStop(0, 'rgba(120,140,160,0)'); m.addColorStop(.5, 'rgba(120,140,160,.12)'); m.addColorStop(1, 'rgba(120,140,160,0)');
+    g.fillStyle = m; g.fillRect(0, H * r.base - 60, W, 160);
+  });
+  g.globalAlpha = 1;
+  // bottom shade for legibility of the artwork row, and a soft vignette
+  const shade = g.createLinearGradient(0, H * .6, 0, H); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.78)');
+  g.fillStyle = shade; g.fillRect(0, 0, W, H);
+  const vig = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * 1.05); vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = vig; g.fillRect(0, 0, W, H);
+  // film grain
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (rnd() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(img, 0, 0);
+})();
+
+/* ---------- artwork tiles: stand-ins for each app's own banner ---------- */
+const apps = [
+  { name: 'Game Night', sub: '4 games ready', a: '#0f3a44', b: '#2fa7b8', c: '#06181d' },
+  { name: 'Netflix', sub: 'Continue · Episode 4', a: '#2a0a0f', b: '#8e1b26', c: '#120507' },
+  { name: 'YouTube', sub: 'Subscriptions', a: '#1a1a1c', b: '#5a4030', c: '#0b0b0c' },
+  { name: 'Spotify', sub: 'Evening · Ambient', a: '#0d2a1c', b: '#1f8a52', c: '#061510' },
+  { name: 'Prime Video', sub: 'Watchlist · 3 new', a: '#0e1c33', b: '#2f66b0', c: '#070d18' },
+];
+const tiles = document.getElementById('tiles'), caption = document.getElementById('caption');
+apps.forEach((app, i) => {
+  const t = document.createElement('div'); t.className = 'tile'; t.tabIndex = 0;
+  const cv = document.createElement('canvas'); cv.width = 636; cv.height = 358; t.appendChild(cv);
+  const g = cv.getContext('2d');
+  const base = g.createLinearGradient(0, 0, 636, 358); base.addColorStop(0, app.a); base.addColorStop(1, app.c);
+  g.fillStyle = base; g.fillRect(0, 0, 636, 358);
+  const bloom = g.createRadialGradient(470 - i * 40, 90, 10, 470 - i * 40, 90, 420); bloom.addColorStop(0, app.b); bloom.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = .75; g.fillStyle = bloom; g.fillRect(0, 0, 636, 358); g.globalAlpha = 1;
+  const streak = g.createLinearGradient(0, 0, 636, 358); streak.addColorStop(.35, 'rgba(255,255,255,0)'); streak.addColorStop(.5, 'rgba(255,255,255,.08)'); streak.addColorStop(.65, 'rgba(255,255,255,0)');
+  g.fillStyle = streak; g.fillRect(0, 0, 636, 358);
+  const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = app.name; t.appendChild(nm);
+  t.addEventListener('focus', () => { caption.innerHTML = `<b>${app.name}</b> &nbsp;·&nbsp; ${app.sub}`; });
+  tiles.appendChild(t);
+});
+const all = [...tiles.children]; let idx = 0; all[0].focus();
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { idx = Math.min(all.length - 1, idx + 1); all[idx].focus(); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { idx = Math.max(0, idx - 1); all[idx].focus(); e.preventDefault(); }
+  if (e.key === 's' || e.key === 'S') { stage.classList.toggle('saver'); }
+  else if (stage.classList.contains('saver') && !e.metaKey) { stage.classList.remove('saver'); all[idx].focus(); }
+});
+stage.addEventListener('click', () => { if (stage.classList.contains('saver')) { stage.classList.remove('saver'); all[idx].focus(); } });
+</script>
+</body>
+</html>

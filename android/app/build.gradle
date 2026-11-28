@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+// Sideload signing key (android/keystore/, git-ignored). Same recipe as Game Night.
+def ks = rootProject.file('keystore/gamenight.jks')
+def ksPass = project.findProperty('ksPass') ?: 'gamenight'
+
+android {
+    namespace 'com.cinemahome.tv'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.cinemahome.tv'
+        minSdk 22
+        targetSdk 28
+        versionCode 1
+        versionName '0.1'
+    }
+    signingConfigs {
+        if (ks.exists()) {
+            sideload { storeFile ks; storePassword ksPass; keyAlias 'gamenight'; keyPassword ksPass }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks.exists() ? signingConfigs.sideload : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

@@ -1,0 +1,120 @@
+{
+  "name": "Ronak",
+  "location": {
+    "label": "Toronto",
+    "lat": 43.6532,
+    "lon": -79.3832,
+    "note": "city centre; put your exact spot in the on-TV override config.json, not here"
+  },
+  "tickers": [
+    "NVDA",
+    "MU",
+    "SPY",
+    "BTC-USD",
+    "XRP-USD"
+  ],
+  "apps": [
+    {
+      "label": "Aero",
+      "pkg": "com.gamenight.tv",
+      "sub": "Party arcade"
+    },
+    {
+      "label": "Netflix",
+      "pkg": "com.netflix.ninja"
+    },
+    {
+      "label": "YouTube",
+      "pkg": "com.amazon.firetv.youtube"
+    },
+    {
+      "label": "Spotify",
+      "pkg": "com.spotify.tv.android"
+    },
+    {
+      "label": "Disney+",
+      "pkg": "com.disney.disneyplus"
+    },
+    {
+      "label": "Plex",
+      "pkg": "com.plexapp.android"
+    }
+  ],
+  "music": {
+    "volume": 0.28,
+    "stations": [
+      {
+        "name": "Fluid",
+        "genre": "lofi \u00b7 instrumental hip hop",
+        "url": "https://ice1.somafm.com/fluid-128-mp3"
+      },
+      {
+        "name": "Groove Salad",
+        "genre": "downtempo \u00b7 chill",
+        "url": "https://ice1.somafm.com/groovesalad-128-mp3"
+      },
+      {
+        "name": "Lush",
+        "genre": "mellow vocals \u00b7 electronica",
+        "url": "https://ice1.somafm.com/lush-128-mp3"
+      },
+      {
+        "name": "Secret Agent",
+        "genre": "spy lounge \u00b7 exotica",
+        "url": "https://ice1.somafm.com/secretagent-128-mp3"
+      },
+      {
+        "name": "Illinois Street Lounge",
+        "genre": "vintage lounge \u00b7 bachelor pad",
+        "url": "https://ice1.somafm.com/illstreet-128-mp3"
+      },
+      {
+        "name": "Boot Liquor",
+        "genre": "americana \u00b7 roots",
+        "url": "https://ice1.somafm.com/bootliquor-128-mp3"
+      },
+      {
+        "name": "Left Coast 70s",
+        "genre": "mellow 70s rock",
+        "url": "https://ice1.somafm.com/seventies-128-mp3"
+      },
+      {
+        "name": "Underground 80s",
+        "genre": "synthpop \u00b7 new wave",
+        "url": "https://ice1.somafm.com/u80s-128-mp3"
+      },
+      {
+        "name": "Indie Pop Rocks",
+        "genre": "indie pop",
+        "url": "https://ice1.somafm.com/indiepop-128-mp3"
+      },
+      {
+        "name": "Seven Inch Soul",
+        "genre": "vintage soul \u00b7 45s",
+        "url": "https://ice1.somafm.com/7soul-128-mp3"
+      },
+      {
+        "name": "Heavyweight Reggae",
+        "genre": "reggae \u00b7 dub",
+        "url": "https://ice1.somafm.com/reggae-128-mp3"
+      },
+      {
+        "name": "Drone Zone",
+        "genre": "deep ambient \u00b7 no beats",
+        "url": "https://ice1.somafm.com/dronezone-128-mp3"
+      }
+    ],
+    "note": "free, listener-supported SomaFM streams; logos and now-playing come from somafm.com/channels.json"
+  },
+  "photos": {
+    "homeIntervalMin": 120,
+    "saverIntervalSec": 60,
+    "note": "live daily feed from six editions of the photo-of-the-day archive; new images arrive each day, rotation every 2 h"
+  },
+  "buttonRemap": {
+    "triggers": [
+      "com.amazon.tv.launcher"
+    ],
+    "note": "packages whose launch opens Cinema Home instead. com.amazon.tv.launcher = the Home button; the 'Fire TV Home' tile still reaches Amazon's screen. Remote app buttons work too, e.g. com.amazon.bueller.music."
+  }
+}

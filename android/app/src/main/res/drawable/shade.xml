@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- bottom shade so the artwork row and captions stay legible over any photo; one static gradient -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="90" android:startColor="#CC000000" android:centerColor="#33000000" android:centerY="0.45" android:endColor="#00000000" />
+</shape>

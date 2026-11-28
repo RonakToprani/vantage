@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dark Aero Blades</title>
+<!-- Quick static look-and-feel mockup (5-minute pass). No nav, no sound. NXE-style horizontal rows on a dark-aero backdrop.
+     Background = static layered gradients (TV-cheap once baked to an image). Avatar = placeholder silhouette where a Mixamo render would stand. -->
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); background: #000; }
+* { box-sizing: border-box; }
+body { margin: 0; position: absolute; inset: 0; margin: auto; width: 120rem; height: 67.5rem; overflow: hidden; color: #eafcff;
+  font-family: "Hind", "Segoe UI", system-ui, sans-serif;
+  background:
+    /* light shafts */
+    linear-gradient(112deg, rgba(120,240,255,0) 30%, rgba(120,240,255,.10) 36%, rgba(120,240,255,0) 42%),
+    linear-gradient(104deg, rgba(120,240,255,0) 52%, rgba(120,240,255,.07) 58%, rgba(120,240,255,0) 64%),
+    /* caustic blobs */
+    radial-gradient(22rem 14rem at 18% 22%, rgba(50,220,255,.22), transparent 70%),
+    radial-gradient(30rem 18rem at 70% 18%, rgba(40,200,170,.18), transparent 70%),
+    radial-gradient(26rem 20rem at 85% 70%, rgba(30,160,255,.16), transparent 70%),
+    radial-gradient(60rem 30rem at 50% 108%, rgba(60,230,255,.28), transparent 70%),
+    /* base: glossy black-green to deep blue */
+    linear-gradient(180deg, #020a0e 0%, #04202b 45%, #052a3a 75%, #03141f 100%); }
+
+/* big translucent spheres (the 360-era motif) */
+.orb { position: absolute; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.85) 0, rgba(200,250,255,.35) 10%, rgba(80,220,255,.18) 35%, rgba(20,120,170,.10) 60%, rgba(0,40,70,.0) 72%),
+              radial-gradient(circle at 50% 50%, rgba(60,220,255,.10), rgba(60,220,255,.02) 60%, rgba(60,220,255,.18) 100%);
+  box-shadow: inset 0 -1.5rem 3rem rgba(90,230,255,.25), inset 0 .3rem .6rem rgba(255,255,255,.35), 0 2rem 5rem rgba(0,0,0,.45); }
+.o1 { width: 34rem; height: 34rem; right: -6rem; top: -8rem; }
+.o2 { width: 14rem; height: 14rem; left: 54rem; top: 10rem; opacity: .9; }
+.o3 { width: 7rem; height: 7rem; left: 72rem; top: 30rem; opacity: .8; }
+
+header { position: absolute; top: 3rem; left: 5rem; right: 5rem; display: flex; justify-content: space-between; align-items: center; }
+.clock { font-size: 4.4rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.clock small { font-size: 1.3rem; color: #8fd6e8; margin-left: .4rem; }
+.wx { display: flex; align-items: center; gap: 1rem; font-size: 1.3rem; color: #bfeefb; }
+.wx b { font-size: 2.2rem; font-weight: 400; color: #fff; }
+.wx .ic { width: 3rem; height: 3rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #39e0ff 40%, #0a7fa8 100%); box-shadow: 0 .4rem 1rem rgba(57,224,255,.5); }
+
+/* blades: glossy reflective panels */
+.rows { position: absolute; left: 30rem; right: 5rem; top: 11rem; display: flex; flex-direction: column; gap: 1.6rem; }
+.row h2 { margin: 0 0 .7rem 1rem; font-size: 1.05rem; letter-spacing: .2em; text-transform: uppercase; color: #8fd6e8; font-weight: 500; }
+.tiles { display: flex; gap: 1.2rem; }
+.tile { position: relative; flex: 1; height: 11.5rem; border-radius: .9rem; padding: 1.2rem 1.4rem; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.08) 48%, rgba(255,255,255,0) 50%, rgba(0,0,0,0) 100%),
+              linear-gradient(180deg, rgba(8,70,95,.85), rgba(2,25,38,.92));
+  border: 1px solid rgba(160,240,255,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 1rem 2.4rem rgba(0,0,0,.5); }
+.tile::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 32%;
+  background: linear-gradient(180deg, rgba(90,230,255,0), rgba(90,230,255,.22)); }   /* reflective lower strip */
+.tile .n { font-size: 1.55rem; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.tile .m { font-size: 1rem; color: #a9e4f4; }
+.tile .v { position: absolute; right: 1.4rem; bottom: 1.1rem; font-size: 2.1rem; font-weight: 300; }
+.tile .v.up { color: #6ff0ff; }
+.tile.hero { flex: 2.2; height: 15rem; background: linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.08) 48%, rgba(255,255,255,0) 50%), linear-gradient(180deg, rgba(10,110,140,.9), rgba(3,40,60,.95)); }
+.tile.hero .n { font-size: 2.4rem; font-weight: 400; }
+.tile.focus { transform: scale(1.06); border-color: #fff; box-shadow: 0 0 0 .25rem #39e0ff, 0 0 2.4rem rgba(57,224,255,.75), inset 0 1px 0 #fff, 0 1rem 2.4rem rgba(0,0,0,.5); z-index: 2; }
+.tile.focus::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(90,230,255,.25), rgba(90,230,255,0) 60%); }
+.spark { position: absolute; left: 1.4rem; right: 7rem; bottom: 1.4rem; height: 2.4rem; }
+.spark polyline { fill: none; stroke: #6ff0ff; stroke-width: 2; filter: drop-shadow(0 0 .3rem rgba(111,240,255,.8)); }
+
+/* avatar: placeholder humanoid where the Mixamo render stands */
+.avatar { position: absolute; left: 5.5rem; bottom: 4.5rem; width: 20rem; text-align: center; }
+.avatar svg { width: 14rem; height: 30rem; filter: drop-shadow(0 2rem 2rem rgba(0,0,0,.6)); }
+.avatar .tag { margin-top: .6rem; font-size: .95rem; color: #8fd6e8; letter-spacing: .08em; }
+.floor { position: absolute; left: 3rem; bottom: 6rem; width: 26rem; height: 4rem; border-radius: 50%; background: radial-gradient(ellipse, rgba(57,224,255,.45), transparent 70%); }
+.name { position: absolute; left: 5.5rem; bottom: 36rem; font-size: 2.4rem; font-weight: 300; }
+.name small { display: block; font-size: 1rem; letter-spacing: .2em; text-transform: uppercase; color: #8fd6e8; }
+
+footer { position: absolute; left: 5rem; right: 5rem; bottom: 1.6rem; display: flex; justify-content: space-between; font-size: .95rem; color: #5fa9bd; }
+</style>
+</head>
+<body>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+
+<header>
+  <div class="clock">7:42<small>PM</small><div style="font-size:1.2rem;color:#8fd6e8;margin-top:.5rem;font-weight:400;letter-spacing:.02em">Friday, November 28</div></div>
+  <div class="wx"><span class="ic"></span><b>54°</b> Partly cloudy · H 61 L 47 · Clear after 9 PM</div>
+</header>
+
+<div class="name"><small>Signed in</small>Ronak</div>
+<div class="floor"></div>
+<div class="avatar">
+  <svg viewBox="0 0 140 300">
+    <defs><linearGradient id="sk" x1="0" x2="1"><stop offset="0" stop-color="#2b3a44"/><stop offset=".5" stop-color="#55707f"/><stop offset="1" stop-color="#1b2830"/></linearGradient>
+    <linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#0a5a78"/><stop offset=".5" stop-color="#39b7dd"/><stop offset="1" stop-color="#083e55"/></linearGradient>
+    <linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#101a22"/><stop offset=".5" stop-color="#2d3f4b"/><stop offset="1" stop-color="#0c151b"/></linearGradient></defs>
+    <circle cx="70" cy="34" r="22" fill="url(#sk)"/>
+    <path d="M48 30c4-18 40-18 44 0-6-6-38-6-44 0z" fill="#121b21"/>
+    <path d="M44 70c8-12 44-12 52 0l10 70c-6 4-10 4-16 2l-4-40v50H54v-50l-4 40c-6 2-10 2-16-2z" fill="url(#sh)"/>
+    <path d="M54 150h32l4 110H74l-4-70-4 70H50z" fill="url(#pn)"/>
+    <path d="M48 258h22v10H46zM70 258h22v10H70z" fill="#0a0f13"/>
+    <ellipse cx="60" cy="28" rx="8" ry="10" fill="rgba(255,255,255,.18)"/>
+    <path d="M52 76c6-4 30-4 36 0" stroke="rgba(255,255,255,.35)" fill="none"/>
+  </svg>
+  <div class="tag">avatar placeholder · Mixamo idle/wave/dance here</div>
+</div>
+
+<div class="rows">
+  <div class="row"><h2>Play</h2><div class="tiles">
+    <div class="tile hero focus"><div class="n">Game Night</div><div class="m">4 games ready · 2 phones connected</div><div class="v">Press OK</div></div>
+    <div class="tile"><div class="n">Netflix</div><div class="m">Continue · Episode 4</div></div>
+    <div class="tile"><div class="n">YouTube</div><div class="m">Subscriptions</div></div>
+    <div class="tile"><div class="n">Spotify</div><div class="m">Evening · Ambient</div></div>
+  </div></div>
+  <div class="row"><h2>Markets · placeholder tickers</h2><div class="tiles">
+    <div class="tile"><div class="n">SPY</div><div class="m">S&amp;P 500</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,18 15,16 30,17 45,12 60,13 75,9 100,6"/></svg><div class="v up">▴0.42%</div></div>
+    <div class="tile"><div class="n">AAPL</div><div class="m">Apple</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,20 20,14 40,15 60,9 80,10 100,4"/></svg><div class="v up">▴1.12%</div></div>
+    <div class="tile"><div class="n">NVDA</div><div class="m">NVIDIA</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,6 20,10 40,8 60,14 80,13 100,18" style="stroke:#9fbccb;filter:none"/></svg><div class="v">▾0.86%</div></div>
+    <div class="tile"><div class="n">VTI</div><div class="m">Total market</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,16 25,15 50,13 75,12 100,10"/></svg><div class="v up">▴0.21%</div></div>
+  </div></div>
+  <div class="row"><h2>Tonight</h2><div class="tiles">
+    <div class="tile"><div class="n">Sky</div><div class="m">Waning gibbous · 85% · Jupiter rises 7:10</div></div>
+    <div class="tile"><div class="n">Sunset 4:38</div><div class="m">Full dark 5:41 · low 47°</div></div>
+    <div class="tile"><div class="n">Home network</div><div class="m">6 devices · 312 ads blocked</div></div>
+  </div></div>
+</div>
+
+<footer><span>◂ ▸ Move · OK Open · Back · ☰ Menu</span><span>Quick mockup D · Dark Aero Blades · static</span></footer>
+</body>
+</html>

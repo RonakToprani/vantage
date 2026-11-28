@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panes</title>
+<!--
+  DIRECTION C · "Panes" (vertical-panel navigation, reimagined — an original structure, not a copy)
+  Four tall glass spines on the left (Now · Markets · Play · Home) and one stage on the right that shows the
+  active pane. Left/right walks the spines; right enters the stage. Dominant element: the stage.
+  "Something cool" = the Home pane: a glance at the house network (Game Night server, devices, Wi-Fi) + sky.
+  Authored for 1920x1080 (1rem = 1/120 of the width = 16px). D-pad only.
+  Keys: arrows move · Enter select · Backspace/Esc back · m sound · s screensaver · a ambient layer on/off
+
+  PERFORMANCE BUDGET (hard requirement: Mali-G31, 2 GB, ARM32, WebView at 960x540 CSS px, dpr 2):
+    - the classic "blade" accordion animates WIDTH (layout). Rejected. Instead: fixed-width spines + a fixed stage;
+      switching panes = opacity crossfade of pre-rendered pane layers + a transform-driven active marker. Zero layout.
+    - exactly ONE ambient compositor layer: a slow light sweep across the stage header (.ambient), press "a" to freeze
+    - only transform/opacity animate; focus ring is an ::after fading in; shadows static
+    - no backdrop-filter, no filters; inactive panes are visibility:hidden and cost nothing
+    - measured in Chrome: 98 HTML elements on screen with one pane active (142 incl. static SVG internals; 331 total mounted); running animations = light sweep (+ avatar bob, off on TV)
+    - .lab layers are LAPTOP-ONLY previews, removed in the TV build (html.tv via ?tv=1 or the Fire TV UA)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root { color-scheme: dark;
+  --bg-0: #06121b; --bg-1: #0b1a24; --bg-2: #0e2733;
+  --ink-0: #eef7fa; --ink-1: #b9cdd6; --ink-2: #7a94a1; --ink-3: #4f6873;
+  --aqua: #4fd6e8; --aqua-deep: #1aa3bd; --teal: #2bb8a6; --warm: #f2b86a;
+  --glass: rgba(14, 38, 52, .7); --glass-edge: rgba(180, 225, 240, .16); --glass-top: rgba(255, 255, 255, .12);
+  --r: 1.25rem; --r-s: .75rem;
+  --shadow: 0 1.2rem 2.4rem rgba(0, 8, 16, .5);
+}
+/* 16:9 stage: 1rem = 1/120 of the stage width (16px at 1920x1080). Other aspect ratios letterbox instead of reflowing. */
+html { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); background: #040c12; }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+html { height: 100%; }
+body { position: absolute; inset: 0; margin: auto; width: 120rem; height: 67.5rem; }
+body { color: var(--ink-0); font-family: "Hind", "Frutiger", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(60% 50% at 20% 100%, rgba(26, 163, 189, .16), rgba(26, 163, 189, 0) 70%),
+              linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 50%, var(--bg-2) 100%); }
+[tabindex] { outline: none; }
+html.tv .lab { display: none; }
+
+/* ---------- top bar ---------- */
+header { position: absolute; top: 2.6rem; left: 4rem; right: 4rem; height: 7rem; display: flex; justify-content: space-between; align-items: center; }
+.who { display: flex; align-items: center; gap: 1.2rem; }
+.avatar { width: 5.2rem; height: 6.5rem; }
+.greet { font-size: .9rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.date { font-size: 1.6rem; color: var(--ink-1); font-weight: 300; margin-top: .1rem; }
+.right { display: flex; align-items: center; gap: 1.2rem; }
+.clock { font-weight: 300; font-size: 3.6rem; line-height: 1; letter-spacing: -.03em; display: flex; align-items: baseline; gap: .4rem; }
+.clock .ap { font-size: 1.2rem; color: var(--ink-1); }
+.pill { display: inline-flex; align-items: center; gap: .6rem; height: 2.8rem; padding: 0 1.1rem; border-radius: 999px; font-size: 1rem; color: var(--ink-1);
+  background: linear-gradient(180deg, var(--glass-top), rgba(255,255,255,0) 55%), var(--glass); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.pill svg { width: 1.3rem; height: 1.3rem; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pill b { color: var(--ink-0); font-weight: 500; }
+.pill .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink-3); }
+body.sound .pill .dot { background: var(--aqua); box-shadow: 0 0 .5rem var(--aqua); }
+
+/* ---------- spines + stage ---------- */
+.deck { position: absolute; left: 4rem; right: 4rem; top: 11.4rem; bottom: 4.2rem; display: grid; grid-template-columns: repeat(4, 5.4rem) 1fr; gap: .9rem; }
+.spine { position: relative; border-radius: var(--r); display: flex; flex-direction: column; align-items: center; padding: 1.5rem 0 1.4rem;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 18%, rgba(255,255,255,0) 24%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow); transition: transform .16s ease; color: var(--ink-2); }
+.spine:focus { transform: translateY(-.3rem); will-change: transform; }
+.spine.active { color: var(--ink-0); }
+.spine svg { width: 1.6rem; height: 1.6rem; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.spine .lbl { margin-top: 1.4rem; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 1.15rem; letter-spacing: .18em; text-transform: uppercase; font-weight: 500; }
+.spine .num { margin-top: auto; font-size: .85rem; color: var(--ink-3); font-variant-numeric: tabular-nums; letter-spacing: .1em; }
+.spine.active .num { color: var(--warm); }
+/* active marker: ONE element that translates between spines (the system's warm highlight) */
+.marker { position: absolute; top: -.1rem; left: 1.2rem; width: 3rem; height: .22rem; border-radius: .11rem; background: var(--warm);
+  transform: translateX(var(--mx, 0)); transition: transform .22s cubic-bezier(.2,.7,.2,1); }
+
+.stage { position: relative; border-radius: var(--r); overflow: hidden;
+  background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255,255,255,.03) 12%, rgba(255,255,255,0) 18%), var(--glass);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow); }
+/* the ONE ambient layer: a soft light sweep across the stage top edge */
+.sweep { position: absolute; top: -8rem; left: -20%; width: 40%; height: 16rem; opacity: .5; border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(79, 214, 232, .18), rgba(79, 214, 232, 0) 70%); }
+.sweep.ambient { animation: sweep 60s ease-in-out infinite alternate; }
+html.still .sweep.ambient { animation: none; }
+@keyframes sweep { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(220%, .5rem, 0); } }
+
+.pane { position: absolute; inset: 0; padding: 2.4rem 2.8rem; opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s linear .18s; }
+.pane.active { opacity: 1; visibility: visible; transition: opacity .18s ease; }
+.pane h2 { margin: 0; font-size: .95rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.pane .title { font-size: 2.6rem; font-weight: 300; letter-spacing: -.02em; margin: .3rem 0 1.4rem; }
+.pane .title small { font-size: 1.1rem; color: var(--ink-3); font-weight: 400; margin-left: .8rem; letter-spacing: 0; }
+.focusable::after { content: ""; position: absolute; inset: -.45rem; border-radius: calc(var(--r) + .45rem); pointer-events: none; opacity: 0;
+  border: .28rem solid var(--aqua); box-shadow: inset 0 0 0 .14rem rgba(255,255,255,.9); transition: opacity .12s ease; }
+.focusable:focus::after { opacity: 1; }
+
+/* Play pane: 3x2 tiles */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.tile { position: relative; height: 12.4rem; border-radius: var(--r); padding: 1.4rem 1.5rem; display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(180deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.02) 42%, rgba(255,255,255,0) 50%), rgba(8, 26, 38, .7);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 .8rem 1.6rem rgba(0,8,16,.35); transition: transform .16s ease; }
+.tile:focus { transform: scale(1.03); z-index: 2; will-change: transform; }
+.tile .glyph { width: 3.2rem; height: 3.2rem; border-radius: .9rem; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.5) 0, rgba(255,255,255,.1) 22%, rgba(79,214,232,.2) 60%, rgba(26,163,189,.32) 100%);
+  border: 1px solid rgba(180,225,240,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.tile .glyph svg { width: 1.7rem; height: 1.7rem; stroke: var(--ink-0); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tile .name { font-size: 1.4rem; font-weight: 500; }
+.tile .meta { font-size: .95rem; color: var(--ink-2); }
+.tile.ours .glyph { background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.6) 0, rgba(255,255,255,.12) 22%, rgba(242,184,106,.26) 60%, rgba(242,184,106,.42) 100%); }
+.tile.more { justify-content: center; align-items: center; color: var(--ink-2); font-size: 1.15rem; background: rgba(8, 26, 38, .4); border-style: dashed; }
+
+.recent { margin-top: 2.4rem; }
+.recent h3 { margin: 0 0 .4rem; font-size: .9rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
+.recent h3 small { margin-left: .8rem; letter-spacing: 0; text-transform: none; color: var(--ink-3); font-weight: 400; }
+
+/* Now pane */
+.now { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.now .bigclock { font-size: 9.5rem; font-weight: 300; letter-spacing: -.04em; line-height: 1; display: flex; align-items: baseline; gap: .6rem; }
+.now .bigclock .ap { font-size: 2rem; color: var(--ink-1); }
+.now .wx { display: flex; gap: 1.2rem; align-items: center; margin-top: 1.4rem; }
+.now .wx .t { font-size: 3.6rem; font-weight: 300; letter-spacing: -.03em; }
+.now .wx svg { width: 3rem; height: 3rem; stroke: var(--ink-1); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.now .wx .d { color: var(--ink-1); font-size: 1.15rem; line-height: 1.35; }
+.now .wx .d b { color: var(--ink-0); font-weight: 500; }
+.list { display: flex; flex-direction: column; }
+.item { display: flex; justify-content: space-between; padding: .9rem 0; border-top: 1px solid rgba(180,225,240,.08); font-size: 1.15rem; color: var(--ink-1); }
+.item:first-child { border-top: 0; }
+.item b { color: var(--ink-0); font-weight: 500; }
+.item .k { color: var(--ink-3); font-size: .85rem; letter-spacing: .16em; text-transform: uppercase; align-self: center; }
+
+.hourly { display: grid; grid-template-columns: repeat(8, 1fr); gap: .4rem; margin-top: 2.4rem; padding-top: 1.2rem; border-top: 1px solid rgba(180,225,240,.08); max-width: 40rem; }
+.h { text-align: center; font-size: .9rem; color: var(--ink-3); }
+.h .bar { height: 3rem; display: flex; align-items: flex-end; justify-content: center; margin: .35rem 0; }
+.h .bar i { display: block; width: .5rem; border-radius: .25rem; background: linear-gradient(180deg, var(--aqua), var(--aqua-deep)); opacity: .85; }
+.h .t { color: var(--ink-1); font-size: 1.05rem; }
+
+/* Markets pane */
+.tick { display: grid; grid-template-columns: 7rem 1fr 9rem 7rem; align-items: center; gap: 1.6rem; padding: 1.1rem 0; border-top: 1px solid rgba(180,225,240,.08); }
+.tick:first-child { border-top: 0; }
+.tick .sym { font-weight: 600; font-size: 1.5rem; }
+.tick .name { display: block; font-size: 1rem; color: var(--ink-3); font-weight: 400; }
+.tick svg { width: 100%; height: 3rem; }
+.tick .px { text-align: right; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.tick .chg { text-align: right; font-size: 1.2rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tick .chg.up { color: var(--aqua); }
+.spark { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark.up { stroke: var(--aqua); }
+
+/* Home pane (something cool): network + house glance */
+.home { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.stat { display: flex; align-items: center; gap: 1.2rem; padding: 1.1rem 0; border-top: 1px solid rgba(180,225,240,.08); }
+.stat:first-child { border-top: 0; }
+.stat .led { width: .7rem; height: .7rem; border-radius: 50%; background: var(--teal); box-shadow: 0 0 .5rem rgba(43,184,166,.7); flex: none; }
+.stat .led.dim { background: var(--ink-3); box-shadow: none; }
+.stat .l { font-size: 1.25rem; }
+.stat .s { font-size: .95rem; color: var(--ink-3); }
+.stat .v { margin-left: auto; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.pulse { margin-top: 1rem; width: 100%; height: 5rem; }
+.pulse polyline { fill: none; stroke: var(--aqua); stroke-width: 1.6; stroke-linejoin: round; opacity: .8; }
+
+footer { position: absolute; left: 4rem; right: 4rem; bottom: 1.4rem; display: flex; justify-content: space-between; font-size: .95rem; color: var(--ink-3); }
+footer span + span { margin-left: 1.8rem; }
+footer kbd { font: inherit; font-weight: 600; color: var(--ink-2); padding: .05rem .45rem; border: 1px solid rgba(180,225,240,.18); border-radius: .35rem; margin-right: .35rem; }
+.toast { position: absolute; left: 50%; bottom: 6rem; transform: translate(-50%, 1rem); opacity: 0; padding: .7rem 1.3rem; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-edge); font-size: 1.05rem; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* avatar */
+.glim { width: 100%; height: 100%; animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 90%; }
+html.still .glim, html.tv .glim { animation: none; }  /* TV build: no idle bob, blink only; the ambient band is the single moving layer */
+.glim .eyes { transition: transform .25s ease; transform: translateX(var(--look, 0px)); }
+.glim .lids { transform-origin: 60px 70px; transition: transform .07s ease; }
+.glim.blink .lids { transform: scaleY(.1); }
+.glim.hop { animation: hop .42s cubic-bezier(.3,.7,.3,1.2) 1; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.2rem); } }
+@keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-.9rem) scale(1.03, .97); } 100% { transform: translateY(0); } }
+
+/* screensaver */
+.ss { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.ss .big { text-align: center; animation: wander 540s ease-in-out infinite alternate; }
+.ss .clock { justify-content: center; font-size: 16rem; color: var(--ink-1); letter-spacing: -.04em; }
+.ss .clock .ap { font-size: 3rem; color: var(--ink-2); }
+.ss .date { font-size: 1.8rem; color: var(--ink-2); margin-top: -.4rem; }
+.ss .wx2 { margin-top: 1.6rem; font-size: 1.5rem; color: var(--ink-2); }
+.ss .rule { position: absolute; left: 10%; right: 10%; top: 72%; height: 1px; background: linear-gradient(90deg, rgba(79,214,232,0), rgba(79,214,232,.35), rgba(79,214,232,0)); }
+@keyframes wander { 0% { transform: translate(-6rem, -3rem); } 50% { transform: translate(5rem, 2rem); } 100% { transform: translate(-2rem, 4rem); } }
+body.saver header, body.saver .deck, body.saver footer, body.saver .toast { display: none; }
+body.saver .ss { display: flex; }
+body.saver { background: linear-gradient(180deg, #040c12 0%, #07141c 60%, #0a1d27 100%); }
+.hintline { position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); font-size: .9rem; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="who">
+    <div class="avatar" id="avatar"></div>
+    <div><div class="greet" id="greet">Good evening</div><div class="date clock-date">Friday, November 28</div></div>
+  </div>
+  <div class="right">
+    <div class="pill"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.5 3.3 3.3 0 0 0 7 18z"/></svg><b>54°</b> Partly cloudy</div>
+    <div class="pill" id="soundpill"><span class="dot"></span><span id="soundlabel">Sound off</span></div>
+    <div class="clock"><span class="clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+  </div>
+</header>
+
+<div class="deck">
+  <div class="marker" id="marker"></div>
+  <div class="spine focusable" tabindex="0" data-pane="now" data-name="Now"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="lbl">Now</span><span class="num">01</span></div>
+  <div class="spine focusable" tabindex="0" data-pane="markets" data-name="Markets"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span class="lbl">Markets</span><span class="num">02</span></div>
+  <div class="spine focusable active" tabindex="0" data-pane="play" data-name="Play"><svg viewBox="0 0 24 24"><path d="M8 6.5v11l9-5.5z"/></svg><span class="lbl">Play</span><span class="num">03</span></div>
+  <div class="spine focusable" tabindex="0" data-pane="home" data-name="Home"><svg viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg><span class="lbl">Home</span><span class="num">04</span></div>
+
+  <div class="stage">
+    <div class="sweep ambient"></div>
+
+    <section class="pane" data-pane="now">
+      <h2>Now</h2>
+      <div class="title" id="nowtitle">Friday evening</div>
+      <div class="now">
+        <div>
+          <div class="bigclock"><span class="clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+          <div class="wx"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.5 3.3 3.3 0 0 0 7 18z"/><path d="M15.5 6.5a3.5 3.5 0 0 1 4.9 4.6"/></svg><span class="t">54°</span><div class="d">Partly cloudy<br><b>H 61</b> · <b>L 47</b> · sample data</div></div>
+          <div class="hourly" id="hourly"></div>
+        </div>
+        <div class="list">
+          <div class="item"><span class="k">Tonight</span><span>Clear after 9 PM, <b>47°</b></span></div>
+          <div class="item"><span class="k">Sunset</span><span><b>4:38 PM</b> · full dark 5:41</span></div>
+          <div class="item"><span class="k">Moon</span><span id="moonline">Waxing gibbous</span></div>
+          <div class="item"><span class="k">Tomorrow</span><span>Rain from noon, <b>58°</b></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane focusable" tabindex="0" data-pane="markets" data-name="Markets">
+      <h2>Markets</h2>
+      <div class="title">Closed<small>placeholder tickers · as of 4:00 PM</small></div>
+      <div id="ticks"></div>
+    </section>
+
+    <section class="pane active" data-pane="play">
+      <h2>Play</h2>
+      <div class="title">Apps &amp; games</div>
+      <div class="grid" id="grid"></div>
+      <div class="recent">
+        <h3>Recent<small>sample</small></h3>
+        <div class="list">
+          <div class="item"><span class="k">Yesterday</span><span><b>Netflix</b> · The Bear, S3 E4 · 22 min left</span></div>
+          <div class="item"><span class="k">Thursday</span><span><b>Game Night</b> · Trivia · 5 players</span></div>
+          <div class="item"><span class="k">Wednesday</span><span><b>Spotify</b> · Evening · Ambient</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane focusable" tabindex="0" data-pane="home" data-name="Home">
+      <h2>Home</h2>
+      <div class="title">All quiet<small>network glance · sample data</small></div>
+      <div class="home">
+        <div>
+          <div class="stat"><span class="led"></span><div><div class="l">Game Night server</div><div class="s">10.0.0.x · 4 games ready</div></div><div class="v">Ready</div></div>
+          <div class="stat"><span class="led"></span><div><div class="l">Devices on the network</div><div class="s">2 phones · laptop · TV · 2 others</div></div><div class="v">6</div></div>
+          <div class="stat"><span class="led"></span><div><div class="l">Wi-Fi</div><div class="s">5 GHz · strong</div></div><div class="v">−52 dBm</div></div>
+          <div class="stat"><span class="led dim"></span><div><div class="l">Ad hosts blocked today</div><div class="s">DNS filter · optional</div></div><div class="v">312</div></div>
+        </div>
+        <div>
+          <div class="stat" style="border-top:0"><div><div class="l">Internet, last 24 h</div><div class="s">latency to 1.1.1.1 · ms</div></div><div class="v">14 ms</div></div>
+          <svg class="pulse" id="pulse" viewBox="0 0 400 60" preserveAspectRatio="none"></svg>
+          <div class="stat"><div><div class="l">This TV</div><div class="s">Fire OS 7.7.1.7 · up 3 days</div></div><div class="v">61% free</div></div>
+          <div class="stat"><div><div class="l">Screensaver</div><div class="s">after 3 min idle · drifting clock</div></div><div class="v">On</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <div><span><kbd>◂ ▸</kbd>Panes</span><span><kbd>▾</kbd>Into pane</span><span><kbd>OK</kbd>Open</span><span><kbd>Back</kbd>Home</span></div>
+  <div><span><kbd>m</kbd>Sound</span><span><kbd>s</kbd>Screensaver</span><span><kbd>a</kbd>Ambient</span><span>Mockup C · Panes</span></div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<div class="ss">
+  <div class="rule"></div>
+  <div class="big">
+    <div class="clock"><span class="clock-hm">7:42</span><span class="ap clock-ap">PM</span></div>
+    <div class="date clock-date">Friday, November 28</div>
+    <div class="wx2">54° · Partly cloudy · Low 47</div>
+  </div>
+  <div class="hintline">any key returns home · s toggles</div>
+</div>
+
+<script>
+/* ===================== CORE (shared across directions) ===================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+if (/[?&]tv=1/.test(location.search) || /AFT|Fire/.test(navigator.userAgent)) document.documentElement.classList.add('tv');
+
+function tick() {
+  const d = new Date(); let h = d.getHours(); const m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  $$('.clock-hm').forEach(e => e.textContent = `${h}:${String(m).padStart(2, '0')}`);
+  $$('.clock-ap').forEach(e => e.textContent = ap);
+  $$('.clock-date').forEach(e => e.textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+  const g = $('#greet'); if (g) g.textContent = d.getHours() < 5 ? 'Good night' : d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  const nt = $('#nowtitle'); if (nt) nt.textContent = d.toLocaleDateString(undefined, { weekday: 'long' }) + (d.getHours() < 5 ? ' night' : d.getHours() < 12 ? ' morning' : d.getHours() < 17 ? ' afternoon' : ' evening');
+  setTimeout(tick, 1000 * (60 - d.getSeconds()) + 50);
+}
+tick();
+
+let ac = null, master = null, sound = false, pad = null;
+function audio() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination); }
+  if (ac.state === 'suspended') ac.resume(); return ac;
+}
+function tone({ f = 880, to = null, dur = .15, type = 'sine', gain = .05, at = 0, cut = 5000 }) {
+  if (!sound) return; const a = audio(); const t = a.currentTime + at;
+  const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  move:   () => tone({ f: 1320, to: 1180, dur: .06, gain: .028 }),
+  pane:   () => { tone({ f: 660, to: 880, dur: .09, gain: .03 }); tone({ f: 1320, dur: .12, gain: .02, at: .05 }); },   // pane switch: a slightly bigger gesture
+  select: () => { tone({ f: 784, dur: .14, gain: .04 }); tone({ f: 1175, dur: .3, gain: .034, at: .06 }); tone({ f: 1568, dur: .45, gain: .018, at: .1, type: 'triangle' }); },
+  back:   () => tone({ f: 1046, to: 740, dur: .12, gain: .032 }),
+  toggle: () => tone({ f: 988, dur: .1, gain: .03 }),
+};
+const CHORDS = [[50, 57, 61, 66], [47, 54, 59, 64], [43, 50, 54, 61], [45, 52, 57, 61]];
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function startPad() {
+  const a = audio(); const bus = a.createGain(); bus.gain.value = 0;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = .6;
+  const lfo = a.createOscillator(), lfoG = a.createGain(); lfo.frequency.value = .045; lfoG.gain.value = 220; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
+  const dly = a.createDelay(1), fb = a.createGain(), wet = a.createGain(); dly.delayTime.value = .46; fb.gain.value = .38; wet.gain.value = .45;
+  dly.connect(fb).connect(dly); lp.connect(bus); lp.connect(dly); dly.connect(wet).connect(bus); bus.connect(master);
+  const voices = CHORDS[0].map((n, i) => {
+    const o1 = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+    o1.type = 'triangle'; o2.type = 'sine'; o1.detune.value = -4; o2.detune.value = 5; g.gain.value = i === 0 ? .05 : .035;
+    o1.frequency.value = o2.frequency.value = midi(n); o1.connect(g); o2.connect(g); g.connect(lp); o1.start(); o2.start(); return { o1, o2, g };
+  });
+  let ci = 0; const timer = setInterval(() => { ci = (ci + 1) % CHORDS.length; CHORDS[ci].forEach((n, i) => { voices[i].o1.frequency.setTargetAtTime(midi(n), a.currentTime, 1.4); voices[i].o2.frequency.setTargetAtTime(midi(n), a.currentTime, 1.6); }); }, 14000);
+  bus.gain.setTargetAtTime(.055, a.currentTime, 2.5);
+  return { stop() { clearInterval(timer); bus.gain.setTargetAtTime(0, a.currentTime, .8); setTimeout(() => { voices.forEach(v => { v.o1.stop(); v.o2.stop(); }); lfo.stop(); }, 3000); } };
+}
+function toggleSound() {
+  sound = !sound; document.body.classList.toggle('sound', sound);
+  $('#soundlabel').textContent = sound ? 'Sound on · ambient' : 'Sound off';
+  if (sound) { sfx.toggle(); pad = startPad(); } else if (pad) { pad.stop(); pad = null; }
+}
+
+// Focusables: spines + whatever lives in the ACTIVE pane (inactive panes are hidden, so they are skipped).
+function focusables() { return $$('.focusable').filter(e => e.offsetParent !== null && !e.closest('.pane:not(.active)')); }
+function move(d) {
+  const all = focusables(); const cur = document.activeElement.classList.contains('focusable') ? document.activeElement : all[0];
+  // From a spine, Up/Down (or Right on the last spine) steps into the active pane's first item; Left/Right walk the spines.
+  if (cur.classList.contains('spine') && d[1] !== 0) { const inner = all.find(f => !f.classList.contains('spine')); if (inner) { inner.focus(); onFocus(inner); } return; }
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const t of all) {
+    if (t === cur) continue; const q = t.getBoundingClientRect();
+    const dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const along = dx * d[0] + dy * d[1]; if (along <= 1) continue;
+    const across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
+    const score = along + across * 2.2; if (score < bestScore) { bestScore = score; best = t; }
+  }
+  if (best) { best.focus(); onFocus(best); }
+}
+let idleTimer = null;
+function armIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => setSaver(true), 180000); }
+function setSaver(on) { document.body.classList.toggle('saver', on); if (!on) { armIdle(); (focusables()[0] || {}).focus?.(); } }
+document.addEventListener('keydown', e => {
+  const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
+  if (e.key === 's' || e.key === 'S') { setSaver(!document.body.classList.contains('saver')); return; }
+  if (e.key === 'a' || e.key === 'A') { document.documentElement.classList.toggle('still'); return; }
+  if (document.body.classList.contains('saver')) { setSaver(false); e.preventDefault(); return; }
+  armIdle();
+  if (dirs[e.key]) { e.preventDefault(); move(dirs[e.key]); }
+  else if (e.key === 'Enter') { e.preventDefault(); select(document.activeElement); }
+  else if (e.key === 'Backspace' || e.key === 'Escape') { e.preventDefault(); sfx.back(); const sp = $('.spine.active'); sp.focus(); onFocus(sp); }
+});
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1400); }
+
+/* ===================== direction-specific ===================== */
+// Pane switching: toggle .active (opacity crossfade) and slide the marker (transform). No layout work.
+function showPane(name) {
+  if ($('.spine.active').dataset.pane === name) return false;
+  $$('.spine').forEach((s, i) => { const on = s.dataset.pane === name; s.classList.toggle('active', on); if (on) $('#marker').style.setProperty('--mx', `calc(${i} * 6.3rem)`); });
+  $$('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === name));
+  return true;
+}
+function onFocus(el) {
+  if (el.classList.contains('spine')) { if (showPane(el.dataset.pane)) sfx.pane(); else sfx.move(); } else sfx.move();
+  const r = el.getBoundingClientRect(), a = $('#avatar').getBoundingClientRect();
+  const dx = (r.left + r.width / 2) - (a.left + a.width / 2);
+  $('#avatar .glim').style.setProperty('--look', Math.max(-6, Math.min(6, dx / 220)) + 'px');
+}
+function select(el) {
+  if (!el || !el.classList.contains('focusable')) return;
+  sfx.select(); const g = $('#avatar .glim'); g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); setTimeout(() => g.classList.remove('hop'), 500);
+  if (el.classList.contains('spine')) { const inner = focusables().find(f => !f.classList.contains('spine')); if (inner) { inner.focus(); onFocus(inner); } return; }
+  toast('Opening ' + (el.dataset.name || 'item') + ' …');
+}
+
+const GLIM = `<svg class="glim" viewBox="0 0 120 150" aria-label="Glim, the home companion">
+  <defs>
+    <radialGradient id="gb" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#c7f4ff"/><stop offset=".42" stop-color="#3fb8d8"/><stop offset="1" stop-color="#0b3f55"/></radialGradient>
+    <radialGradient id="gc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3b8"/><stop offset=".45" stop-color="#f2b86a" stop-opacity=".9"/><stop offset="1" stop-color="#f2b86a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="142" rx="28" ry="4.5" fill="#000" opacity=".35"/>
+  <g class="body">
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="url(#gb)"/>
+    <circle class="core" cx="60" cy="100" r="17" fill="url(#gc)"/>
+    <ellipse cx="48" cy="44" rx="17" ry="24" fill="url(#gg)" opacity=".55"/>
+    <path d="M60 14C88 14 100 58 100 88c0 30-18 46-40 46S20 118 20 88C20 58 32 14 60 14z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+    <g class="eyes"><g class="lids">
+      <ellipse cx="48" cy="70" rx="5" ry="7.5" fill="#07202b"/><ellipse cx="72" cy="70" rx="5" ry="7.5" fill="#07202b"/>
+      <circle cx="50" cy="67" r="1.9" fill="#fff"/><circle cx="74" cy="67" r="1.9" fill="#fff"/>
+    </g></g>
+  </g></svg>`;
+$('#avatar').innerHTML = GLIM;
+setInterval(() => { $$('.glim').forEach(g => { g.classList.add('blink'); setTimeout(() => g.classList.remove('blink'), 130); }); }, 5200);
+
+// Moon name from the real date
+(() => { const p = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % 29.530588853) / 29.530588853;
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  $('#moonline').innerHTML = `<b>${names[Math.round(p * 8) % 8]}</b> · ${Math.round((1 - Math.cos(2 * Math.PI * p)) * 50)}% lit`; })();
+
+const TICKS = [['SPY', 'S&P 500 ETF', 602.14, +0.42], ['AAPL', 'Apple', 231.08, +1.12], ['NVDA', 'NVIDIA', 141.72, -0.86], ['VTI', 'Total market', 298.33, +0.21]];
+$('#ticks').innerHTML = TICKS.map(([sym, name, px, chg], i) => {
+  let s = 100 + i * 37; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let y = 14, pts = []; for (let x = 0; x <= 24; x++) { y += (rnd() - (chg > 0 ? .42 : .58)) * 4; y = Math.max(3, Math.min(27, y)); pts.push(`${x * 5},${y.toFixed(1)}`); }
+  const up = chg > 0 ? 'up' : '';
+  return `<div class="tick"><div><span class="sym">${sym}</span><span class="name">${name}</span></div><svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline class="spark ${up}" points="${pts.join(' ')}"/></svg>
+    <div class="px">${px.toFixed(2)}</div><div class="chg ${up}">${chg > 0 ? '▴' : '▾'} ${Math.abs(chg).toFixed(2)}%</div></div>`;
+}).join('');
+
+const HOURS = [['8 PM', 52], ['9', 50], ['10', 49], ['11', 48], ['12', 47], ['1 AM', 47], ['2', 46], ['3', 46]];
+$('#hourly').innerHTML = HOURS.map(([l, t]) => `<div class="h"><div>${l}</div><div class="bar"><i style="height:${(t - 40) * 10}%"></i></div><div class="t">${t}°</div></div>`).join('');
+
+// Latency pulse (sample): one polyline
+(() => { let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const pts = [];
+  for (let x = 0; x <= 48; x++) pts.push(`${(x * 400 / 48).toFixed(1)},${(40 - rnd() * 18 - (x > 30 && x < 34 ? 14 : 0)).toFixed(1)}`);
+  $('#pulse').innerHTML = `<polyline points="${pts.join(' ')}"/>`; })();
+
+const APPS = [
+  ['Game Night', 'Party games · 4 ready', '<path d="M7 9h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.1 2.3L13.5 15h-3l-1.4 1.8A3.5 3.5 0 0 1 3 14.5V13a4 4 0 0 1 4-4z"/><path d="M8 12v3M6.5 13.5h3"/><circle cx="16" cy="12.5" r=".7" fill="currentColor"/><circle cx="17.8" cy="14.3" r=".7" fill="currentColor"/>', 'ours'],
+  ['Netflix', 'Continue · Episode 4', '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M8 20h8M10 10.5l4 1.5-4 1.5z"/>'],
+  ['YouTube', 'Subscriptions', '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5z"/><path d="M10.5 9.5v5l4-2.5z"/>'],
+  ['Spotify', 'Evening · Ambient', '<circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.6-.8 5.6-.5 8 1M8.6 13.3c2-.6 4.3-.3 6.1.8M9.2 15.8c1.5-.4 3.1-.2 4.4.6"/>'],
+  ['Prime Video', 'Watchlist · 3 new', '<path d="M5 6.5h14v9H5z"/><path d="M5 18.5c4.5 1.6 9.5 1.6 14 0"/><path d="M10.5 9.3v3.6l3.2-1.8z"/>'],
+];
+$('#grid').innerHTML = APPS.map(([n, m, g, cls = '']) => `<div class="tile focusable ${cls}" tabindex="0" data-name="${n}">
+  <div class="glyph"><svg viewBox="0 0 24 24">${g}</svg></div><div><div class="name">${n}</div><div class="meta">${m}</div></div></div>`).join('')
+  + `<div class="tile more focusable" tabindex="0" data-name="All apps">All apps</div>`;
+
+$('#marker').style.setProperty('--mx', 'calc(2 * 6.3rem)');
+const first = $('#grid .tile'); first.focus(); onFocus(first); setTimeout(() => { if (!document.activeElement.classList.contains('focusable')) { first.focus(); onFocus(first); } }, 400);
+armIdle();
+if (/[?&]saver=1/.test(location.search)) setSaver(true);
+const pm = location.search.match(/[?&]pane=(\w+)/); if (pm) { const sp = $(`.spine[data-pane="${pm[1]}"]`); if (sp) { sp.focus(); onFocus(sp); } }   // preview helper: open straight into the screensaver
+</script>
+</body>
+</html>
