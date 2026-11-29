@@ -25,8 +25,15 @@ while navigating.
 - **Radio**: twelve SomaFM stations (free, listener-supported, no ads). ▶❚❚ toggles, ◀◀/▶▶ tune,
   or OK on the station line for the on-screen dial with the stations' logos and what's playing now.
 - **Home button**: an accessibility service shows the home screen as an overlay the instant Amazon's
-  launcher appears (about 200 ms after Home). The Fire TV Home tile
-  is the way to Amazon's screen: it parks there for 45 s (or until you open an app); after that, Home brings Vantage back. Nothing of Amazon's is disabled. (Fire OS gives apps no way to see a Home press while Amazon's home is already showing, hence the fixed window.)
+  launcher appears (about 200 ms after Home), or immediately when Home is pressed inside Vantage
+  itself. A few seconds later the app's own activity takes over underneath, so Amazon's launcher is
+  paused rather than left running; both share the same photo, weather and quotes, so nothing
+  visibly changes. Press Home once and wait: every further press restarts Fire OS's 5-second
+  app-switch lock. On wake from sleep the service checks what is in front and brings Vantage back
+  if it is Amazon's home. The Fire TV Home tile is the way to Amazon's screen: it parks there for
+  45 s (or until you open an app); after that, Home brings Vantage back. Nothing of Amazon's is
+  disabled. (Fire OS gives apps no way to see a Home press while Amazon's home is already showing,
+  hence the fixed window.)
 - **Screensaver** (optional, off by default): the same photos with a large clock, as an Android dream.
 
 ## Install

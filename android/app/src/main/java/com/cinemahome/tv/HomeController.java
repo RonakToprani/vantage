@@ -51,6 +51,8 @@ public class HomeController {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** Photo downloads can take a while; they must not hold up weather, quotes and banners. */
+    private final ExecutorService photoIo = Executors.newSingleThreadExecutor();
     private Config cfg;
     private Music music;
     private ImageView bg, wxIcon;
@@ -59,8 +61,16 @@ public class HomeController {
     private View detail, shade, radio;
     private LinearLayout dial;
     private TextView dialGenre, dialName;
-    private final Map<String, Data.Quote> quotes = new LinkedHashMap<>();
+    /** Shared between the overlay and the activity (same process), so the two hosts show the same thing. */
+    private static final Map<String, Data.Quote> quotes = new LinkedHashMap<>();
+    private static final Object PHOTO = new Object();
+    private static int cachedSlot = Integer.MIN_VALUE;
+    private static Bitmap cachedPhoto;
+    private static String cachedCaption = "";
+    private static String lastWxLine;
+    private static int lastWxIcon;
     private int photoIndex = -1, sceneHour = -1;
+    private long lastLaunch = 0;
     private String photoCaption = "", netLine = "";
     private boolean browsing = false;
     private View lastTile;
@@ -86,9 +96,13 @@ public class HomeController {
 
         buildRow();
         tickAmPm();
-        tickMinute();
         photoIndex = photoSlot();
-        io.execute(this::loadBackground);
+        Bitmap ready = null;
+        synchronized (PHOTO) { if (cachedSlot == photoIndex && cachedPhoto != null) { ready = cachedPhoto; photoCaption = cachedCaption; } }
+        if (ready != null) bg.setImageBitmap(ready); else photoIo.execute(this::loadBackground);
+        if (lastWxLine != null) { wx.setText(lastWxLine); wxIcon.setImageResource(lastWxIcon); wxIcon.setVisibility(View.VISIBLE); }
+        for (Data.Quote q : quotes.values()) showQuote(q);
+        tickMinute();
         main.post(this::refreshWeather);
         main.post(this::refreshQuotes);
         main.postDelayed(this::rotatePhoto, 60_000L);
@@ -98,7 +112,7 @@ public class HomeController {
     public void start() { applyMusic(); }
     public void stop() { stop(false); }
     public void stop(boolean keepMusic) { if (!keepMusic) music.stop(); }
-    public void destroy() { main.removeCallbacksAndMessages(null); io.shutdownNow(); }
+    public void destroy() { main.removeCallbacksAndMessages(null); io.shutdownNow(); photoIo.shutdownNow(); }
 
     /** Centre view, instantly (no animation): used when the screen (re)appears so both hosts look identical. */
     public void resetToCentre() {
@@ -110,9 +124,31 @@ public class HomeController {
         tickAmPmNow();
         hero.requestFocus();
         int idx = photoSlot();
-        if (idx != photoIndex) { photoIndex = idx; io.execute(this::loadBackground); }
+        if (idx != photoIndex) { photoIndex = idx; photoIo.execute(this::loadBackground); }
     }
     public void focusHome() { resetToCentre(); }
+
+    /** Starts from Vantage itself carry this flag, so the activity's onUserLeaveHint is only ever the Home button. */
+    static final int LAUNCH_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION;
+
+    /** True just after the user opened something from a tile (so a user-leave is not the Home button). */
+    public boolean justOpenedApp() { return System.currentTimeMillis() - lastLaunch < 2500; }
+
+    /** An app the user opened from the overlay during Fire OS's post-Home lock, until its window
+     *  appears: the activity's own queued start may land on top of it (see MainActivity.onResume). */
+    private static Intent queuedLaunch; private static long queuedAt;
+    static void appAppeared() { queuedLaunch = null; }
+    static boolean launchPending() { return queuedLaunch != null && System.currentTimeMillis() - queuedAt < 15_000; }
+    public Intent takeQueuedLaunch() {
+        Intent i = queuedLaunch; queuedLaunch = null;
+        return i != null && System.currentTimeMillis() - queuedAt < 15_000 ? i : null;
+    }
+
+    /** The views have just (re)appeared in a host: make the caption match the focused tile again. */
+    public void arrived() {
+        View f = root.findFocus();
+        if (browsing && f != null && f.getTag() instanceof String) caption.setText((String) f.getTag());
+    }
 
     /** Which photo is current, from the clock, so every host agrees. */
     private int photoSlot() { return (int) ((System.currentTimeMillis() / (cfg.homeIntervalMin * 60_000L)) % 100000); }
@@ -150,7 +186,7 @@ public class HomeController {
             if (row.getChildCount() >= 18) break;
         }
         addSystemTile("Fire TV Home", () -> { if (onAmazonHome != null) onAmazonHome.run(); });
-        addSystemTile("Settings", () -> { try { ctx.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
+        addSystemTile("Settings", () -> { try { ctx.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(LAUNCH_FLAGS)); } catch (Exception ignored) { } });
         View scroll = root.findViewById(R.id.scroll);
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
@@ -196,7 +232,12 @@ public class HomeController {
             v.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
             if (has) { caption.setText(app.label + sub); lastTile = v; }
         });
-        tile.setOnClickListener(v -> { caption.setText("Opening " + app.label + "…"); try { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
+        tile.setTag(app.label + sub);
+        tile.setOnClickListener(v -> {
+            caption.setText("Opening " + app.label + "…"); lastLaunch = System.currentTimeMillis();
+            if (HomeWatch.isShown()) { queuedLaunch = launch; queuedAt = lastLaunch; }
+            try { ctx.startActivity(launch.addFlags(LAUNCH_FLAGS)); } catch (Exception ignored) { }
+        });
         row.addView(tile);
 
         io.execute(() -> {
@@ -227,7 +268,8 @@ public class HomeController {
             v.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
             if (has) { caption.setText(label); lastTile = v; }
         });
-        tile.setOnClickListener(v -> action.run());
+        tile.setTag(label);
+        tile.setOnClickListener(v -> { lastLaunch = System.currentTimeMillis(); action.run(); });
         row.addView(tile);
     }
 
@@ -256,28 +298,34 @@ public class HomeController {
     /* ---------------- background ---------------- */
 
     private void loadBackground() {
-        List<Photos.Photo> photos = Photos.list(ctx);
+        final int slot = photoIndex;
         Bitmap b = null; String cap = "";
-        if (!photos.isEmpty()) {
-            Photos.Photo p = photos.get(Math.floorMod(photoIndex, photos.size()));
-            b = Scene.loadPhoto(p.file); cap = p.caption;
+        synchronized (PHOTO) { if (cachedSlot == slot && cachedPhoto != null) { b = cachedPhoto; cap = cachedCaption; } }
+        if (b == null) {
+            Photos.Photo p = Photos.pick(ctx, slot);
+            if (p != null) { b = Scene.loadPhoto(p.file); cap = p.caption; }
+            if (b != null) synchronized (PHOTO) { cachedSlot = slot; cachedPhoto = b; cachedCaption = cap; }
         }
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         if (b == null) { b = Scene.dusk(hour); sceneHour = hour; } else sceneHour = -1;
         final Bitmap shown = b; final String shownCap = cap;
         main.post(() -> {
             photoCaption = shownCap;
+            Drawable cur = bg.getDrawable();
+            boolean same = cur instanceof android.graphics.drawable.BitmapDrawable && ((android.graphics.drawable.BitmapDrawable) cur).getBitmap() == shown;
+            if (same) { bg.setAlpha(1f); updateStatus(); return; }     // already on screen: no fade
             bg.animate().alpha(0f).setDuration(350).withEndAction(() -> {
                 bg.setImageBitmap(shown);
                 bg.animate().alpha(1f).setDuration(700).start();
             }).start();
             updateStatus();
         });
+        Photos.prefetch(ctx, slot + 1);
     }
 
     private void rotatePhoto() {
         int idx = photoSlot();
-        if (idx != photoIndex) { photoIndex = idx; io.execute(this::loadBackground); }
+        if (idx != photoIndex) { photoIndex = idx; photoIo.execute(this::loadBackground); }
         main.postDelayed(this::rotatePhoto, 60_000L);
     }
 
@@ -290,7 +338,7 @@ public class HomeController {
                 double ph = Astro.phase(System.currentTimeMillis());
                 String line = w.text + "  " + w.temp + "°     H " + w.high + "°  L " + w.low + "°     Sunset " + w.sunset + "     " + Astro.name(ph);
                 final int icon = Data.icon(w.code, w.night);
-                main.post(() -> { wx.setText(line); wxIcon.setImageResource(icon); wxIcon.setVisibility(View.VISIBLE); });
+                main.post(() -> { lastWxLine = line; lastWxIcon = icon; wx.setText(line); wxIcon.setImageResource(icon); wxIcon.setVisibility(View.VISIBLE); });
             } catch (Exception e) {
                 main.post(() -> wx.setText("Weather unavailable"));
             }
@@ -455,7 +503,7 @@ public class HomeController {
             }
         } catch (Exception ignored) { }
         updateStatus();
-        if (sceneHour >= 0 && h != sceneHour) io.execute(this::loadBackground);
+        if (sceneHour >= 0 && h != sceneHour) photoIo.execute(this::loadBackground);
         main.postDelayed(this::tickMinute, 60_000);
     }
 

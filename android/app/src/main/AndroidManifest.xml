@@ -11,7 +11,7 @@
         android:icon="@drawable/icon"
         android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
-        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        android:theme="@style/Vantage">
 
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|uiMode">

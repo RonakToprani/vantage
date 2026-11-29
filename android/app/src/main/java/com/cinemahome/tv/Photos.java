@@ -62,6 +62,63 @@ public final class Photos {
         return out;
     }
 
+    private static final Object LOCK = new Object();
+
+    /**
+     * The photo for a time slot: the slot-th entry of the day's stable order, fetched on demand.
+     * The order covers the whole index (not just what happens to be downloaded), so the overlay and
+     * the activity, asking seconds apart, land on the same picture. Falls forward to the next entry
+     * only when a download fails.
+     */
+    public static Photo pick(Context ctx, int slot) {
+        synchronized (LOCK) {
+            List<File> own = Scene.photos(ctx);
+            if (!own.isEmpty()) return new Photo(own.get(Math.floorMod(slot, own.size())), "");
+            List<JSONObject> entries = index(ctx);
+            if (entries.isEmpty()) return null;
+            File dir = new File(ctx.getCacheDir(), "daily");
+            int n = entries.size();
+            for (int k = 0; k < Math.min(n, 4); k++) {
+                try {
+                    JSONObject o = entries.get(Math.floorMod(slot + k, n));
+                    File f = new File(dir, o.getString("file"));
+                    if (!f.isFile()) download(o.getString("url"), f);
+                    if (f.isFile() && f.length() > 10_000) return new Photo(f, o.optString("caption", ""));
+                } catch (Exception ignored) { }
+            }
+            return null;
+        }
+    }
+
+    /** Fetch the next slot's photo ahead of time so the rotation never waits on the network. */
+    public static void prefetch(Context ctx, int slot) {
+        synchronized (LOCK) {
+            if (!Scene.photos(ctx).isEmpty()) return;
+            List<JSONObject> entries = index(ctx);
+            if (entries.isEmpty()) return;
+            try {
+                JSONObject o = entries.get(Math.floorMod(slot, entries.size()));
+                File f = new File(new File(ctx.getCacheDir(), "daily"), o.getString("file"));
+                if (!f.isFile()) download(o.getString("url"), f);
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /** The day's index in its stable shuffled order (refreshed when older than a day). */
+    private static List<JSONObject> index(Context ctx) {
+        File dir = new File(ctx.getCacheDir(), "daily");
+        dir.mkdirs();
+        File index = new File(dir, "index3.json");
+        try {
+            if (!index.isFile() || System.currentTimeMillis() - index.lastModified() > 24 * 3600_000L) refreshIndex(dir, index);
+        } catch (Exception ignored) { }
+        List<JSONObject> out = new ArrayList<>();
+        try { JSONArray arr = new JSONArray(read(index)); for (int i = 0; i < arr.length(); i++) out.add(arr.getJSONObject(i)); }
+        catch (Exception ignored) { }
+        Collections.shuffle(out, new java.util.Random(index.lastModified()));
+        return out;
+    }
+
     private static void refreshIndex(File dir, File index) throws Exception {
         JSONArray saved = new JSONArray();
         Set<String> seen = new HashSet<>();

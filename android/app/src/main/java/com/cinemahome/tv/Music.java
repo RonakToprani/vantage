@@ -54,8 +54,10 @@ public final class Music {
     public int index() { return station; }
 
     public synchronized void start() {
-        android.util.Log.i("Music", "start on=" + on + " stations=" + stations.size());
-        if (on || stations.isEmpty()) return;
+        android.util.Log.i("Music", "start on=" + on + " stations=" + stations.size() + " playing=" + (mp != null));
+        if (stations.isEmpty()) return;
+        if (on && mp != null) return;
+        // Not playing although on: focus was lost to another app (no GAIN follows a permanent loss), so ask again.
         on = true;
         // Taking focus tells every other player (the Fire TV launcher's ad previews included) to stop.
         if (am != null && am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
