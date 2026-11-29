@@ -45,32 +45,32 @@
     "stations": [
       {
         "name": "Fluid",
-        "genre": "lofi \u00b7 instrumental hip hop",
+        "genre": "lofi · instrumental hip hop",
         "url": "https://ice1.somafm.com/fluid-128-mp3"
       },
       {
         "name": "Groove Salad",
-        "genre": "downtempo \u00b7 chill",
+        "genre": "downtempo · chill",
         "url": "https://ice1.somafm.com/groovesalad-128-mp3"
       },
       {
         "name": "Lush",
-        "genre": "mellow vocals \u00b7 electronica",
+        "genre": "mellow vocals · electronica",
         "url": "https://ice1.somafm.com/lush-128-mp3"
       },
       {
         "name": "Secret Agent",
-        "genre": "spy lounge \u00b7 exotica",
+        "genre": "spy lounge · exotica",
         "url": "https://ice1.somafm.com/secretagent-128-mp3"
       },
       {
         "name": "Illinois Street Lounge",
-        "genre": "vintage lounge \u00b7 bachelor pad",
+        "genre": "vintage lounge · bachelor pad",
         "url": "https://ice1.somafm.com/illstreet-128-mp3"
       },
       {
         "name": "Boot Liquor",
-        "genre": "americana \u00b7 roots",
+        "genre": "americana · roots",
         "url": "https://ice1.somafm.com/bootliquor-128-mp3"
       },
       {
@@ -80,7 +80,7 @@
       },
       {
         "name": "Underground 80s",
-        "genre": "synthpop \u00b7 new wave",
+        "genre": "synthpop · new wave",
         "url": "https://ice1.somafm.com/u80s-128-mp3"
       },
       {
@@ -90,21 +90,41 @@
       },
       {
         "name": "Seven Inch Soul",
-        "genre": "vintage soul \u00b7 45s",
+        "genre": "vintage soul · 45s",
         "url": "https://ice1.somafm.com/7soul-128-mp3"
       },
       {
         "name": "Heavyweight Reggae",
-        "genre": "reggae \u00b7 dub",
+        "genre": "reggae · dub",
         "url": "https://ice1.somafm.com/reggae-128-mp3"
       },
       {
         "name": "Drone Zone",
-        "genre": "deep ambient \u00b7 no beats",
+        "genre": "deep ambient · no beats",
         "url": "https://ice1.somafm.com/dronezone-128-mp3"
+      },
+      {
+        "name": "Retro Bollywood",
+        "genre": "old hindi film songs · golden era",
+        "url": "https://stream.zeno.fm/v2zfmxef798uv"
+      },
+      {
+        "name": "Mohammed Rafi",
+        "genre": "old bollywood · rafi hits",
+        "url": "https://stream.zeno.fm/0zkr7x8ztm0uv"
+      },
+      {
+        "name": "Jamz",
+        "genre": "hip-hop · r&b · current",
+        "url": "https://26343.live.streamtheworld.com/977_JAMZ_SC"
+      },
+      {
+        "name": "2000 FM",
+        "genre": "r&b · hip-hop",
+        "url": "http://bigrradio.cdnstream1.com/5105_128"
       }
     ],
-    "note": "free, listener-supported SomaFM streams; logos and now-playing come from somafm.com/channels.json"
+    "note": "SomaFM streams (free, listener-supported; logos and now-playing from somafm.com/channels.json) plus free Bollywood and hip-hop/R&B streams; any direct MP3/AAC url works, optional \"logo\" url per station"
   },
   "photos": {
     "homeIntervalMin": 120,

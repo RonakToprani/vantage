@@ -456,7 +456,7 @@ public class HomeController {
             lp.setMarginStart(off == -2 ? 0 : dp(18));
             iv.setLayoutParams(lp);
             dial.addView(iv);
-            io.execute(() -> { final Bitmap b = Stations.logo(ctx, x.id); if (b != null) main.post(() -> iv.setImageBitmap(b)); });
+            io.execute(() -> { final Bitmap b = Stations.logo(ctx, x); if (b != null) main.post(() -> iv.setImageBitmap(b)); });
         }
         dialName.setText(music.name());
         dialGenre.setText(music.genre().toUpperCase(Locale.US));
@@ -473,10 +473,12 @@ public class HomeController {
     private final Runnable nowPlayingTick = new Runnable() {
         @Override public void run() {
             if (!musicOn()) return;
-            final String id = music.id();
+            final String id = music.id(), url = music.url(), name = music.name();
             io.execute(() -> {
                 Stations.Info in = Stations.feed(40_000).get(id);
-                final String np = in == null ? "" : in.nowPlaying;
+                String t = in != null ? in.nowPlaying : Stations.icyTitle(url);
+                if (t.equalsIgnoreCase(name) || t.toLowerCase(Locale.US).contains("http")) t = "";   // station idents, not songs
+                final String np = t;
                 main.post(() -> { nowPlaying = np; applyMusicLabel(); if (radio.getVisibility() == View.VISIBLE) dialGenre.setText(np.isEmpty() ? music.genre().toUpperCase(Locale.US) : np); });
             });
             main.postDelayed(this, 45_000);

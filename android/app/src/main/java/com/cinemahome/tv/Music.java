@@ -22,7 +22,10 @@ public final class Music {
         return shared;
     }
 
-    public static final class Station { public final String name, genre, url, id; Station(String n, String g, String u) { name = n; genre = g; url = u; id = Stations.idOf(u); } }
+    public static final class Station {
+        public final String name, genre, url, id, logo;
+        Station(String n, String g, String u, String l) { name = n; genre = g; url = u; logo = l == null ? "" : l; id = Stations.idOf(u); }
+    }
 
     private final Context ctx;
     private final List<Station> stations = new ArrayList<>();
@@ -45,9 +48,10 @@ public final class Music {
         station = Math.min(ctx.getSharedPreferences("home", Context.MODE_PRIVATE).getInt("station", 0), Math.max(0, stations.size() - 1));
     }
 
-    public static Station station(String name, String genre, String url) { return new Station(name, genre, url); }
+    public static Station station(String name, String genre, String url, String logo) { return new Station(name, genre, url, logo); }
     public String id() { return stations.isEmpty() ? "" : stations.get(station).id; }
     public String name() { return stations.isEmpty() ? "" : stations.get(station).name; }
+    public String url() { return stations.isEmpty() ? "" : stations.get(station).url; }
     public String genre() { return stations.isEmpty() ? "" : stations.get(station).genre; }
     public boolean isOn() { return on; }
     public List<Station> stations() { return stations; }

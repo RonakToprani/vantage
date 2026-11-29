@@ -57,7 +57,7 @@ public final class Config {
             if (m != null) {
                 c.musicVolume = (float) m.optDouble("volume", 0.35);
                 JSONArray st = m.optJSONArray("stations");
-                if (st != null) for (int i = 0; i < st.length(); i++) { JSONObject x = st.getJSONObject(i); c.stations.add(Music.station(x.optString("name"), x.optString("genre", ""), x.optString("url"))); }
+                if (st != null) for (int i = 0; i < st.length(); i++) { JSONObject x = st.getJSONObject(i); c.stations.add(Music.station(x.optString("name"), x.optString("genre", ""), x.optString("url"), x.optString("logo", ""))); }
             }
             JSONObject br = o.optJSONObject("buttonRemap");
             if (br != null) { JSONArray tr = br.optJSONArray("triggers"); if (tr != null) for (int i = 0; i < tr.length(); i++) c.triggers.add(tr.getString(i)); }

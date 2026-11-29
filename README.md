@@ -22,8 +22,11 @@ while navigating.
   caption) plus Wikimedia Commons' featured landscape photographs, refreshed once a day, cached on
   the TV, rotated every 2 hours; the caption names the place (and the photographer for Commons images). Your own photos in
   `/sdcard/Android/data/com.cinemahome.tv/files/Pictures` take priority.
-- **Radio**: twelve SomaFM stations (free, listener-supported, no ads). ▶❚❚ toggles, ◀◀/▶▶ tune,
-  or OK on the station line for the on-screen dial with the stations' logos and what's playing now.
+- **Radio**: twelve SomaFM stations (free, listener-supported, no ads) plus a few others: two old
+  Bollywood streams and two hip-hop / R&B ones (free, may carry the odd ad break). ▶❚❚ toggles,
+  ◀◀/▶▶ tune, or OK on the station line for the on-screen dial with the stations' logos (a name
+  tile for stations that publish none) and, for SomaFM, what's playing now. Any direct MP3/AAC
+  stream url works in `config.json`, with an optional `logo` url.
 - **Home button**: an accessibility service shows the home screen as an overlay the instant Amazon's
   launcher appears (about 200 ms after Home), or immediately when Home is pressed inside Vantage
   itself. A few seconds later the app's own activity takes over underneath, so Amazon's launcher is
