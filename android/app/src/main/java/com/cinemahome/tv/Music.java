@@ -76,7 +76,11 @@ public final class Music {
         if (stations.isEmpty()) return;
         station = Math.floorMod(station + dir, stations.size());
         ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putInt("station", station).apply();
-        if (on) play();
+        if (on) {
+            boolean had = mp != null;
+            play();
+            if (!had && am != null) am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);   // focus was lost earlier
+        }
     }
 
     private void release() { if (mp != null) { try { mp.stop(); } catch (Exception ignored) { } mp.release(); mp = null; } }

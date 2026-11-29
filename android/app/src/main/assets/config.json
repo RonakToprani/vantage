@@ -104,27 +104,25 @@
         "url": "https://ice1.somafm.com/dronezone-128-mp3"
       },
       {
-        "name": "Retro Bollywood",
-        "genre": "old hindi film songs · golden era",
-        "url": "https://stream.zeno.fm/v2zfmxef798uv"
-      },
-      {
-        "name": "Mohammed Rafi",
-        "genre": "old bollywood · rafi hits",
-        "url": "https://stream.zeno.fm/0zkr7x8ztm0uv"
+        "name": "Kishore Kumar",
+        "genre": "old bollywood · kishore kumar · 1970s",
+        "url": "https://stream.zeno.fm/0ghtfp8ztm0uv",
+        "logo": "asset:kishore.png"
       },
       {
         "name": "Jamz",
         "genre": "hip-hop · r&b · current",
-        "url": "https://26343.live.streamtheworld.com/977_JAMZ_SC"
+        "url": "https://26343.live.streamtheworld.com/977_JAMZ_SC",
+        "logo": "asset:jamz.png"
       },
       {
-        "name": "2000 FM",
-        "genre": "r&b · hip-hop",
-        "url": "http://bigrradio.cdnstream1.com/5105_128"
+        "name": "Power 181",
+        "genre": "top 40 · current pop",
+        "url": "https://listen.181fm.com/181-power_128k.mp3",
+        "logo": "asset:power181.png"
       }
     ],
-    "note": "SomaFM streams (free, listener-supported; logos and now-playing from somafm.com/channels.json) plus free Bollywood and hip-hop/R&B streams; any direct MP3/AAC url works, optional \"logo\" url per station"
+    "note": "SomaFM streams (free, listener-supported; logos and now-playing from somafm.com/channels.json) plus three verified free streams with their own artwork (assets/logos); any direct MP3/AAC url works, optional \"logo\" url or asset:name per station"
   },
   "photos": {
     "homeIntervalMin": 120,

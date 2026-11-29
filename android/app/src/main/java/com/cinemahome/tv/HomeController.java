@@ -53,6 +53,10 @@ public class HomeController {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     /** Photo downloads can take a while; they must not hold up weather, quotes and banners. */
     private final ExecutorService photoIo = Executors.newSingleThreadExecutor();
+    /** Now-playing lookups (a short connection to the stream) likewise get their own thread, so the
+     *  dial's logos and everything else never wait behind a slow station. */
+    private final ExecutorService npIo = Executors.newSingleThreadExecutor();
+    private int npGen = 0;
     private Config cfg;
     private Music music;
     private ImageView bg, wxIcon;
@@ -112,7 +116,7 @@ public class HomeController {
     public void start() { applyMusic(); }
     public void stop() { stop(false); }
     public void stop(boolean keepMusic) { if (!keepMusic) music.stop(); }
-    public void destroy() { main.removeCallbacksAndMessages(null); io.shutdownNow(); photoIo.shutdownNow(); }
+    public void destroy() { main.removeCallbacksAndMessages(null); io.shutdownNow(); photoIo.shutdownNow(); npIo.shutdownNow(); }
 
     /** Centre view, instantly (no animation): used when the screen (re)appears so both hosts look identical. */
     public void resetToCentre() {
@@ -456,7 +460,9 @@ public class HomeController {
             lp.setMarginStart(off == -2 ? 0 : dp(18));
             iv.setLayoutParams(lp);
             dial.addView(iv);
-            io.execute(() -> { final Bitmap b = Stations.logo(ctx, x); if (b != null) main.post(() -> iv.setImageBitmap(b)); });
+            Bitmap have = Stations.cached(x.id);
+            if (have != null) iv.setImageBitmap(have);       // already loaded: no flash, no queue
+            else io.execute(() -> { final Bitmap b = Stations.logo(ctx, x); if (b != null) main.post(() -> iv.setImageBitmap(b)); });
         }
         dialName.setText(music.name());
         dialGenre.setText(music.genre().toUpperCase(Locale.US));
@@ -466,6 +472,8 @@ public class HomeController {
     private String nowPlaying = "";
 
     private void pollNowPlaying() {
+        npGen++;                                  // lookups for the previous station are stale
+        nowPlaying = "";                          // and so is its song title
         main.removeCallbacks(nowPlayingTick);
         main.post(nowPlayingTick);
     }
@@ -474,12 +482,18 @@ public class HomeController {
         @Override public void run() {
             if (!musicOn()) return;
             final String id = music.id(), url = music.url(), name = music.name();
-            io.execute(() -> {
+            final int gen = npGen;
+            npIo.execute(() -> {
+                if (gen != npGen) return;             // the user has tuned on since this was queued
                 Stations.Info in = Stations.feed(40_000).get(id);
-                String t = in != null ? in.nowPlaying : Stations.icyTitle(url);
-                if (t.equalsIgnoreCase(name) || t.toLowerCase(Locale.US).contains("http")) t = "";   // station idents, not songs
+                String t = in != null ? in.nowPlaying : Stations.tidy(Stations.icyTitle(url));
+                if (t.equalsIgnoreCase(name) || t.toLowerCase(Locale.US).contains("http") || t.contains("ADWTAG")) t = "";   // station idents and ad markers, not songs
                 final String np = t;
-                main.post(() -> { nowPlaying = np; applyMusicLabel(); if (radio.getVisibility() == View.VISIBLE) dialGenre.setText(np.isEmpty() ? music.genre().toUpperCase(Locale.US) : np); });
+                main.post(() -> {
+                    if (gen != npGen) return;
+                    nowPlaying = np; applyMusicLabel();
+                    if (radio.getVisibility() == View.VISIBLE) dialGenre.setText(np.isEmpty() ? music.genre().toUpperCase(Locale.US) : np);
+                });
             });
             main.postDelayed(this, 45_000);
         }

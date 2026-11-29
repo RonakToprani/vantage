@@ -28,13 +28,19 @@ public final class Stations {
 
     /** station id from a stream url such as https://ice1.somafm.com/fluid-128-mp3 */
     public static String idOf(String url) {
+        if (!url.contains("somafm.com/")) return "u" + Integer.toHexString(url.hashCode());   // other streams: never collide with a SomaFM id
         String tail = url.substring(url.lastIndexOf('/') + 1);
         int dash = tail.indexOf('-');
         return dash > 0 ? tail.substring(0, dash) : tail;
     }
 
-    public static synchronized Map<String, Info> feed(long maxAgeMs) {
-        if (System.currentTimeMillis() - lastFetch < maxAgeMs && !last.isEmpty()) return last;
+    /** A logo already in memory, or null; for the dial to draw without waiting. */
+    public static Bitmap cached(String id) { synchronized (logos) { return logos.get(id); } }
+    private static final Map<String, Long> failedAt = new HashMap<>();
+
+    /** The network call runs outside the class lock, so logo lookups never wait behind it. */
+    public static Map<String, Info> feed(long maxAgeMs) {
+        synchronized (Stations.class) { if (System.currentTimeMillis() - lastFetch < maxAgeMs && !last.isEmpty()) return last; }
         try {
             JSONArray ch = new JSONObject(Data.get(FEED)).getJSONArray("channels");
             Map<String, Info> m = new HashMap<>();
@@ -45,23 +51,43 @@ public final class Stations {
                 in.logoUrl = c.optString("xlimage", c.optString("largeimage", ""));
                 m.put(c.optString("id"), in);
             }
-            last = m; lastFetch = System.currentTimeMillis();
+            synchronized (Stations.class) { last = m; lastFetch = System.currentTimeMillis(); }
         } catch (Exception ignored) { }
-        return last;
+        synchronized (Stations.class) { return last; }
     }
 
     /** The station logo as a bitmap (about 300 px): SomaFM's from its feed, otherwise the config's
-     *  "logo" url, otherwise a tile with the station's name. Cached on disk after the first download. */
-    public static synchronized Bitmap logo(Context ctx, Music.Station st) {
+     *  "logo" (a url, or asset:name.png shipped with the app), otherwise a tile with the station's
+     *  name. Cached on disk after the first download. Only the map is locked; I/O runs outside it. */
+    public static Bitmap logo(Context ctx, Music.Station st) {
         String id = st.id;
-        if (logos.containsKey(id)) return logos.get(id);
+        synchronized (logos) {
+            if (logos.containsKey(id)) return logos.get(id);
+            Long f = failedAt.get(id);
+            if (f != null && System.currentTimeMillis() - f < 60_000) return placeholder(st.name);   // do not hammer a dead link
+        }
         File dir = new File(ctx.getCacheDir(), "stations"); dir.mkdirs();
         File f = new File(dir, id + ".img");
         try {
+            if (st.logo.startsWith("asset:")) {
+                Bitmap b;
+                try (InputStream in = ctx.getAssets().open("logos/" + st.logo.substring(6))) { b = BitmapFactory.decodeStream(in); }
+                if (b != null && b.getWidth() > 320) b = Bitmap.createScaledBitmap(b, 320, 320 * b.getHeight() / b.getWidth(), true);
+                if (b == null) b = placeholder(st.name);
+                synchronized (logos) { logos.put(id, b); }
+                return b;
+            }
             if (!f.isFile()) {
-                Info in = feed(24 * 3600_000L).get(id);
+                Map<String, Info> fm = feed(24 * 3600_000L);
+                Info in = fm.get(id);
                 String url = in != null && !in.logoUrl.isEmpty() ? in.logoUrl : st.logo;
-                if (url.isEmpty()) { Bitmap p = placeholder(st.name); logos.put(id, p); return p; }
+                if (url.isEmpty()) {
+                    // No artwork anywhere: a name tile. Kept only if the feed actually answered; with
+                    // the network down a SomaFM logo is simply tried again next time.
+                    Bitmap p = placeholder(st.name);
+                    if (!fm.isEmpty() || !st.logo.isEmpty() || !url.isEmpty()) synchronized (logos) { logos.put(id, p); }
+                    return p;
+                }
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(8000); c.setReadTimeout(15000);
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 Vantage/0.4");
@@ -75,9 +101,12 @@ public final class Stations {
             Bitmap b = BitmapFactory.decodeFile(f.getPath(), o);
             if (b != null && b.getWidth() > 320) b = Bitmap.createScaledBitmap(b, 320, 320 * b.getHeight() / b.getWidth(), true);
             if (b == null) b = placeholder(st.name);
-            logos.put(id, b);
+            synchronized (logos) { logos.put(id, b); }
             return b;
-        } catch (Exception e) { return placeholder(st.name); }
+        } catch (Exception e) {
+            synchronized (logos) { failedAt.put(id, System.currentTimeMillis()); }
+            return placeholder(st.name);
+        }
     }
 
     /** A dark tile with the station's name, for stations that publish no artwork. */
@@ -111,18 +140,20 @@ public final class Stations {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(6000); c.setReadTimeout(8000);
+            c.setConnectTimeout(4000); c.setReadTimeout(4000);
             c.setRequestProperty("Icy-MetaData", "1");
             c.setRequestProperty("User-Agent", "Mozilla/5.0 Vantage/0.4");
             int mi = c.getHeaderFieldInt("icy-metaint", 0);
-            if (mi <= 0 || mi > 1 << 17) return "";
+            if (mi <= 0 || mi > 1 << 15) return "";                 // real servers send 1024-16000
+            long deadline = System.nanoTime() + 6_000_000_000L;      // the whole read, trickling servers included
             try (InputStream in = c.getInputStream()) {
                 byte[] skip = new byte[8192];
-                for (int left = mi, n; left > 0 && (n = in.read(skip, 0, Math.min(left, skip.length))) > 0; ) left -= n;
+                for (int left = mi, n; left > 0 && System.nanoTime() < deadline && (n = in.read(skip, 0, Math.min(left, skip.length))) > 0; ) left -= n;
+                if (System.nanoTime() >= deadline) return "";
                 int len = in.read();
                 if (len <= 0) return "";
                 byte[] b = new byte[len * 16];
-                for (int off = 0, n; off < b.length && (n = in.read(b, off, b.length - off)) > 0; ) off += n;
+                for (int off = 0, n; off < b.length && System.nanoTime() < deadline && (n = in.read(b, off, b.length - off)) > 0; ) off += n;
                 String s = new String(b, "UTF-8");
                 int i = s.indexOf("StreamTitle='");
                 if (i < 0) return "";
@@ -131,6 +162,20 @@ public final class Stations {
             }
         } catch (Exception e) { return ""; }
         finally { if (c != null) c.disconnect(); }
+    }
+
+    /** Stream titles arrive in whatever case the station types them; all-capitals ones are shown in title case. */
+    public static String tidy(String t) {
+        t = t.trim();
+        boolean caps = !t.isEmpty() && t.equals(t.toUpperCase(java.util.Locale.US)) && !t.equals(t.toLowerCase(java.util.Locale.US));
+        if (!caps) return t;
+        StringBuilder b = new StringBuilder(t.length());
+        boolean start = true;
+        for (char ch : t.toCharArray()) {
+            b.append(start ? Character.toUpperCase(ch) : Character.toLowerCase(ch));
+            start = !Character.isLetterOrDigit(ch) && ch != '\'';
+        }
+        return b.toString();
     }
 
     private Stations() { }
