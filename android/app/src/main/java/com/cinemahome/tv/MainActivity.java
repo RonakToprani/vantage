@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
         hideSystemUi();
         home = new HomeController(this, findViewById(android.R.id.content));
         home.onAmazonHome = () -> {
-            HomeWatch.pauseUntil = System.currentTimeMillis() + 60_000;
+            HomeWatch.parkOnAmazonHome();
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(HomeWatch.AMAZON_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(i); } catch (Exception ignored) { }
         };

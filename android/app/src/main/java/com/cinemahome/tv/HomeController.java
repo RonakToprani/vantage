@@ -196,7 +196,7 @@ public class HomeController {
             v.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
             if (has) { caption.setText(app.label + sub); lastTile = v; }
         });
-        tile.setOnClickListener(v -> { try { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
+        tile.setOnClickListener(v -> { caption.setText("Opening " + app.label + "…"); try { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
         row.addView(tile);
 
         io.execute(() -> {
@@ -517,7 +517,7 @@ public class HomeController {
             if (k == KeyEvent.KEYCODE_DPAD_LEFT && (f == markets || f == musicLabel)) { hero.requestFocus(); return true; }
             if ((k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) && f == markets) { showDetail(true); return true; }
             if (k == KeyEvent.KEYCODE_DPAD_UP) return true;
-            if (k == KeyEvent.KEYCODE_BACK && onAmazonHome != null) { onAmazonHome.run(); return true; }
+            if (k == KeyEvent.KEYCODE_BACK) return true; // Back never leaves the home screen; use the Fire TV Home tile
         } else {
             if (k == KeyEvent.KEYCODE_DPAD_UP && f == markets) { musicLabel.requestFocus(); return true; }
             if (k == KeyEvent.KEYCODE_DPAD_DOWN && f == musicLabel) { markets.requestFocus(); return true; }

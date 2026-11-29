@@ -44,15 +44,35 @@ public class HomeWatch extends AccessibilityService {
         handler.postDelayed(this::build, 500); // ready before the first Home press
     }
 
+    private static final String HOME_CLASS = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
+    private boolean lastWasHome = false;
+
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         String pkg = e.getPackageName() == null ? "" : e.getPackageName().toString();
-        android.util.Log.i("HomeWatch", "win " + pkg + " shown=" + shown + " paused=" + (System.currentTimeMillis() < pauseUntil));
+        String cls = e.getClassName() == null ? "" : e.getClassName().toString();
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (pkg.equals(getPackageName()) || pkg.equals("android")) return;
-        if (triggers.contains(pkg)) { if (System.currentTimeMillis() >= pauseUntil) show(); }
-        else hide(false, false);
+        long now = System.currentTimeMillis();
+        boolean isHome = triggers.contains(pkg) && (cls.equals(HOME_CLASS) || !pkg.equals(AMAZON_HOME));
+        if (!triggers.contains(pkg)) { lastWasHome = false; pauseUntil = 0; hide(false, false); return; } // left Amazon's home for an app: parking over
+        if (now < pauseUntil) {
+            // Parked on Amazon's home at the user's request. Amazon's home screen announcing itself
+            // again while it was already the front window is what a Home press looks like: resume.
+            boolean homePress = isHome && lastWasHome && now - pauseStarted > 1500;
+            lastWasHome = isHome;
+            if (!homePress) return;
+            pauseUntil = 0;
+        }
+        lastWasHome = isHome;
+        if (isHome) show();
     }
+
+    private static volatile long pauseStarted = 0;
+
+    /** Called by the activity's Back / Fire TV Home tile: stay on Amazon's home until the next Home press. */
+    static final long PARK_MS = 45_000;
+    static void parkOnAmazonHome() { pauseUntil = System.currentTimeMillis() + PARK_MS; pauseStarted = System.currentTimeMillis(); HomeWatch w = instance; if (w != null) w.lastWasHome = true; }
 
     private boolean shown = false;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -101,7 +121,7 @@ public class HomeWatch extends AccessibilityService {
     }
 
     private void hide(boolean userAsked, boolean keepMusic) {
-        if (userAsked) pauseUntil = System.currentTimeMillis() + 60_000;
+        if (userAsked) { pauseUntil = System.currentTimeMillis() + PARK_MS; pauseStarted = System.currentTimeMillis(); lastWasHome = true; }
         if (!shown) return;
         android.util.Log.i("HomeWatch", "overlay hide user=" + userAsked + " keepMusic=" + keepMusic);
         handler.removeCallbacks(handoff);
