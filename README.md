@@ -18,8 +18,9 @@ while navigating.
   16:9 banner. "Fire TV Home" and "Settings" tiles reach Amazon's screens.
 - **Markets**: five tickers (Yahoo Finance, every 30 s). Up/Right focuses them; OK opens a detail
   view with today's intraday trace.
-- **Photos**: six regional editions of the daily photo archive, refreshed once a day, cached on the TV,
-  rotated every 2 hours, caption shows the location. Your own photos in
+- **Photos**: places only. Six regional editions of the daily photo archive (wildlife filtered out by
+  caption) plus Wikimedia Commons' featured landscape photographs, refreshed once a day, cached on
+  the TV, rotated every 2 hours; the caption names the place (and the photographer for Commons images). Your own photos in
   `/sdcard/Android/data/com.cinemahome.tv/files/Pictures` take priority.
 - **Radio**: twelve SomaFM stations (free, listener-supported, no ads). ▶❚❚ toggles, ◀◀/▶▶ tune,
   or OK on the station line for the on-screen dial with the stations' logos and what's playing now.
@@ -56,5 +57,5 @@ A copy at `/sdcard/Android/data/com.cinemahome.tv/files/config.json` on the TV o
 Sister project: [Aero](https://github.com/RonakToprani/tv), the party-game console (phones as
 controllers) that this home screen launches from its first tile. Separate repo on purpose.
 
-Data sources: Open-Meteo (weather), Yahoo Finance chart API (quotes), Bing image archive (photos),
+Data sources: Open-Meteo (weather), Yahoo Finance chart API (quotes), Bing image archive and Wikimedia Commons featured landscapes (photos),
 somafm.com/channels.json (station logos, now playing). All free; none need keys.
