@@ -31,8 +31,9 @@ public final class Photos {
     private static final int PER_CALL_DOWNLOADS = 6;
     /** captions that mean the daily photo is wildlife rather than a place */
     private static final java.util.regex.Pattern ANIMALS = java.util.regex.Pattern.compile(
-        "\\b(fox|foxes|bear|bears|deer|bird|birds|owl|penguin|whale|dolphin|elephant|lion|tiger|panda|monkey|frog|turtle|tortoise|butterfly|seal|otter|wolf|moose|bison|squirrel|cat|dog|puffin|flamingo|jellyfish|eagle|hawk|heron|crane|stork|swan|duck|goose|geese|zebra|giraffe|rhino|hippo|leopard|cheetah|jaguar|lynx|kangaroo|koala|sloth|lemur|gorilla|orangutan|chimpanzee|bee|bees|beetle|spider|snake|lizard|iguana|crocodile|alligator|shark|octopus|crab|starfish|coral|fish|horse|horses|sheep|goat|goats|cow|cows|cattle|pig|reindeer|caribou|elk|antelope|gazelle|wildebeest|meerkat|hedgehog|badger|raccoon|beaver|bat|bats|parrot|macaw|toucan|hummingbird|pelican|albatross|seabird|ibex|chamois|marmot|walrus|manatee|salamander|newt|chameleon|gecko|hyena|cub|cubs|calf|foal|chick|chicks|pup|pups)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
-    private static final String COMMONS = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Featured_pictures_of_landscapes&gcmtype=file&gcmlimit=50&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1920&iiextmetadatafilter=ImageDescription|Artist&format=json&gcmstartsortkeyprefix=";
+        "\\b(fox|foxes|bear|bears|deer|bird|birds|owl|penguin|whale|dolphin|elephant|lion|tiger|panda|monkey|frog|turtle|tortoise|butterfly|seal|otter|wolf|moose|bison|squirrel|cat|dog|puffin|flamingo|jellyfish|eagle|hawk|heron|crane|stork|swan|duck|goose|geese|zebra|giraffe|rhino|hippo|leopard|cheetah|jaguar|lynx|kangaroo|koala|sloth|lemur|gorilla|orangutan|chimpanzee|bee|bees|beetle|spider|snake|lizard|iguana|crocodile|alligator|shark|octopus|crab|starfish|coral|fish|horse|horses|sheep|goat|goats|cow|cows|cattle|pig|reindeer|caribou|elk|antelope|gazelle|wildebeest|meerkat|hedgehog|badger|raccoon|beaver|bat|bats|parrot|macaw|toucan|hummingbird|pelican|albatross|seabird|ibex|chamois|marmot|walrus|manatee|salamander|newt|chameleon|gecko|hyena|cub|cubs|calf|calves|foal|chick|chicks|pup|pups|animal|animals|wildlife|safari|herd|flock|nest|nesting|hatchling|fledgling|fawn|stag|doe|buck|pod|colony|species|endangered|migration|migrating|starling|starlings|murmuration|macaque|macaques|alpaca|alpacas|llama|llamas|koi|hare|rabbit|rabbits|owlet|wombat|platypus|capybara|tapir|okapi|mandrill|baboon|gibbon|ibis|egret|kingfisher|osprey|falcon|vulture|condor|cormorant|gannet|tern|gull|gulls|sandpiper|plover|loon|grebe|wren|robin|finch|sparrow|warbler|magpie|crow|raven|jay|cardinal|oriole|woodpecker|quetzal|peacock|pheasant|grouse|ptarmigan|turkey|emu|ostrich|cassowary|kiwi|lemming|vole|mole|shrew|weasel|stoat|marten|mink|wolverine|skunk|porcupine|armadillo|anteater|pangolin|aardvark|dugong|narwhal|beluga|orca|porpoise|sea lion|sea otter|stingray|ray|rays|eel|eels|salmon|trout|squid|nudibranch|anemone|urchin|lobster|shrimp|snail|slug|caterpillar|moth|dragonfly|damselfly|ladybug|ant|ants|termite|wasp|hornet|mantis|cicada|cricket|grasshopper|locust|scorpion|tarantula|toad|axolotl|cobra|python|viper|adder|rattlesnake|anaconda|boa|monitor|komodo|skink|anole|caiman|gharial|wild boar|warthog|hog|donkey|mule|camel|camels|dromedary|yak|yaks|water buffalo|buffalo|musk ox|oxen|ram|ewe|lamb|lambs|kid|kids|piglet|piglets|kitten|kittens|puppy|puppies|duckling|ducklings|gosling|cygnet|cygnets|joey|poult)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern CAT_ANIMALS = java.util.regex.Pattern.compile("animal|wildlife|bird|fauna|mammal|insect|reptile|amphibian|fish|zoo|cattle|horse|sheep|goat|dog|cat|deer|whale|seal|penguin|primate|rodent", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final String COMMONS = "https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Featured_pictures_of_landscapes&gcmtype=file&gcmlimit=50&prop=imageinfo|categories&clshow=!hidden&cllimit=40&iiprop=url|extmetadata|size&iiurlwidth=1920&iiextmetadatafilter=ImageDescription|Artist&format=json&gcmstartsortkeyprefix=";
 
     public static List<Photo> list(Context ctx) {
         List<Photo> out = new ArrayList<>();
@@ -41,7 +42,7 @@ public final class Photos {
 
         File dir = new File(ctx.getCacheDir(), "daily");
         dir.mkdirs();
-        File index = new File(dir, "index2.json");
+        File index = new File(dir, "index3.json");
         try {
             if (!index.isFile() || System.currentTimeMillis() - index.lastModified() > 24 * 3600_000L) refreshIndex(dir, index);
         } catch (Exception ignored) { }
@@ -73,7 +74,7 @@ public final class Photos {
                     if (!seen.add(id)) continue;
                     String cap = img.optString("copyright", "");
                     int cut = cap.indexOf(" (©"); if (cut > 0) cap = cap.substring(0, cut);
-                    if (ANIMALS.matcher(cap).find()) continue;                 // places only
+                    if (ANIMALS.matcher(cap + " " + img.optString("title", "")).find()) continue;   // places only
                     saved.put(new JSONObject().put("file", id + ".jpg").put("url", "https://www.bing.com" + img.getString("url")).put("caption", cap));
                 }
             } catch (Exception ignored) { }
@@ -95,7 +96,10 @@ public final class Photos {
                 artist = artist.replaceAll("<[^>]+>", "").trim();
                 if (desc.length() > 70) { int cut = desc.indexOf(". "); desc = cut > 15 && cut < 80 ? desc.substring(0, cut) : desc.substring(0, 70); }
                 if (desc.isEmpty()) desc = pg.optString("title", "").replaceFirst("^File:", "").replaceFirst("\\.[a-zA-Z]+$", "").replace('_', ' ');
-                if (ANIMALS.matcher(desc).find()) continue;
+                StringBuilder cats = new StringBuilder();
+                JSONArray cl = pg.optJSONArray("categories");
+                if (cl != null) for (int c = 0; c < cl.length(); c++) cats.append(' ').append(cl.getJSONObject(c).optString("title", ""));
+                if (ANIMALS.matcher(desc).find() || CAT_ANIMALS.matcher(cats).find()) continue;
                 String cap = artist.isEmpty() ? desc : desc + "  ·  photo " + artist;
                 saved.put(new JSONObject().put("file", "c" + pg.optString("pageid") + ".jpg").put("url", ii.getString("thumburl")).put("caption", cap));
                 added++;
