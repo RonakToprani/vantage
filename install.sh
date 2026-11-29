@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Installs Cinema Home on a Fire TV / Android TV over adb and makes it the screensaver.
+# Installs Vantage on a Fire TV / Android TV over adb and makes it the screensaver.
 # Usage: ./install.sh <tv-ip> [path/to/CinemaHome.apk]
 # Undo everything with ./uninstall.sh <tv-ip>
 set -eu
-TV="${1:?usage: ./install.sh <tv-ip> [apk]}"; APK="${2:-android/out/CinemaHome.apk}"
+TV="${1:?usage: ./install.sh <tv-ip> [apk]}"; APK="${2:-android/out/Vantage.apk}"
 adb connect "$TV:5555" >/dev/null
 A="adb -s $TV:5555"
 # remember the current screensaver so uninstall can restore it

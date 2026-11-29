@@ -61,7 +61,7 @@ public final class Stations {
                 if (in == null || in.logoUrl.isEmpty()) return null;
                 HttpURLConnection c = (HttpURLConnection) new URL(in.logoUrl).openConnection();
                 c.setConnectTimeout(8000); c.setReadTimeout(15000);
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 CinemaHome/0.3");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 Vantage/0.4");
                 File tmp = new File(f.getPath() + ".part");
                 try (InputStream s = c.getInputStream(); FileOutputStream o = new FileOutputStream(tmp)) {
                     byte[] b = new byte[16384]; int n; while ((n = s.read(b)) > 0) o.write(b, 0, n);

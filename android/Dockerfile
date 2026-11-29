@@ -1,4 +1,4 @@
-# Reproducible APK build:  docker build -o out .   -> out/CinemaHome.apk
+# Reproducible APK build:  docker build -o out .   -> out/Vantage.apk
 FROM gradle:8.7-jdk17 AS build
 ENV ANDROID_HOME=/opt/android
 RUN apt-get update && apt-get install -y --no-install-recommends unzip wget && rm -rf /var/lib/apt/lists/* \
@@ -11,4 +11,4 @@ WORKDIR /src
 COPY . .
 RUN gradle --no-daemon -q assembleRelease
 FROM scratch
-COPY --from=build /src/app/build/outputs/apk/release/app-release.apk /CinemaHome.apk
+COPY --from=build /src/app/build/outputs/apk/release/app-release.apk /Vantage.apk

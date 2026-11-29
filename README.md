@@ -1,4 +1,6 @@
-# Cinema Home
+# Vantage
+
+*A vantage point: the place you look out from.*
 
 A home screen for a Fire TV / Android TV that is smooth, ad-free and yours: a full-bleed photo of
 the day with its location, a large clock with a time-of-day greeting, live weather, live markets,
@@ -46,7 +48,7 @@ A copy at `/sdcard/Android/data/com.cinemahome.tv/files/config.json` on the TV o
 
 ## Repo layout
 
-- `android/` — the app (Java, no dependencies beyond the platform). `HomeController` holds the screen
+- `android/` — the app (Java, no dependencies beyond the platform; the package id is still `com.cinemahome.tv` from the working title). `HomeController` holds the screen
   logic; `MainActivity` and the `HomeWatch` overlay both host it.
 - `install.sh`, `uninstall.sh` — put it on a TV, take it off again.
 - `design/` — the mockups, renders and notes from the design phase; not needed to build or run.

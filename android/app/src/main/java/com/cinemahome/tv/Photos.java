@@ -83,7 +83,7 @@ public final class Photos {
     private static void download(String url, File to) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10_000); c.setReadTimeout(20_000);
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 CinemaHome/0.3");
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 Vantage/0.4");
         File tmp = new File(to.getPath() + ".part");
         try (InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) {
             byte[] b = new byte[16384]; int n;

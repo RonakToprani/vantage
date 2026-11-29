@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Removes Cinema Home and restores the previous screensaver. Nothing else on the TV is touched.
+# Removes Vantage and restores the previous screensaver. Nothing else on the TV is touched.
 set -eu
 TV="${1:?usage: ./uninstall.sh <tv-ip>}"
 adb connect "$TV:5555" >/dev/null
