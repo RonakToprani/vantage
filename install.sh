@@ -11,6 +11,10 @@ PREV=$($A shell settings get secure screensaver_components | tr -d '\r')
 [ -n "$PREV" ] && echo "$PREV" > .previous-screensaver && echo "saved previous screensaver: $PREV"
 $A install -r "$APK"
 # Home-button watcher (accessibility service); the "Fire TV Home" tile still reaches Amazon's screen
+# (re)register and bind the service: Android drops it from the list when the package is replaced,
+# and only a 0 -> 1 flip of the master switch makes it bind again
+$A shell settings put secure accessibility_enabled 0
+sleep 2
 $A shell settings put secure enabled_accessibility_services com.cinemahome.tv/com.cinemahome.tv.HomeWatch
 $A shell settings put secure accessibility_enabled 1
 echo "home watcher: $($A shell settings get secure enabled_accessibility_services)"
